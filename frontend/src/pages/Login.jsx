@@ -133,7 +133,13 @@ const Login = () => {
                   >
                     Password
                   </label>
-                  <div className="relative mt-2">
+                  <div
+                    className={`mt-2 flex w-full items-center overflow-hidden rounded-xl border bg-white shadow-sm transition focus-within:ring-4 ${
+                      error
+                        ? "border-rose-300 focus-within:border-rose-500 focus-within:ring-rose-500/10"
+                        : "border-slate-200 hover:border-slate-300 focus-within:border-indigo-500 focus-within:ring-indigo-500/10"
+                    }`}
+                  >
                     <input
                       id="password"
                       type={showPassword ? "text" : "password"}
@@ -145,14 +151,14 @@ const Login = () => {
                       onChange={handleChange}
                       aria-invalid={Boolean(error)}
                       aria-describedby={error ? "login-error" : undefined}
-                      className={`${inputClassName} pr-12`}
+                      className="min-w-0 flex-1 bg-transparent px-4 py-3 text-sm text-slate-900 outline-none placeholder:text-slate-400"
                     />
                     <button
                       type="button"
                       onClick={() => setShowPassword((visible) => !visible)}
                       aria-pressed={showPassword}
                       aria-label={showPassword ? "Hide password" : "Show password"}
-                      className="absolute inset-y-0 right-0 inline-flex items-center justify-center rounded-r-xl px-3 text-slate-500 transition hover:text-indigo-600 focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-indigo-600"
+                      className="inline-flex w-12 shrink-0 items-center justify-center self-stretch text-slate-500 transition hover:text-indigo-600 focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-indigo-600"
                     >
                       <svg
                         viewBox="0 0 24 24"
