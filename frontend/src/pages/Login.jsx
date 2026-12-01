@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
 const inputClassName =
-  "mt-2 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-slate-300 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10";
+  "w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-slate-300 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10";
 
 const Login = () => {
   const [formData, setFormData] = useState({ email: "", password: "" });
@@ -122,7 +122,7 @@ const Login = () => {
                     value={formData.email}
                     onChange={handleChange}
                     aria-invalid={Boolean(error)}
-                    className={inputClassName}
+                    className={`mt-2 ${inputClassName}`}
                   />
                 </div>
 
@@ -133,7 +133,7 @@ const Login = () => {
                   >
                     Password
                   </label>
-                  <div className="relative">
+                  <div className="relative mt-2">
                     <input
                       id="password"
                       type={showPassword ? "text" : "password"}
@@ -145,16 +145,38 @@ const Login = () => {
                       onChange={handleChange}
                       aria-invalid={Boolean(error)}
                       aria-describedby={error ? "login-error" : undefined}
-                      className={`${inputClassName} pr-16`}
+                      className={`${inputClassName} pr-12`}
                     />
                     <button
                       type="button"
                       onClick={() => setShowPassword((visible) => !visible)}
                       aria-pressed={showPassword}
                       aria-label={showPassword ? "Hide password" : "Show password"}
-                      className="absolute right-3 top-[calc(50%+4px)] -translate-y-1/2 rounded px-1 text-xs font-semibold text-indigo-600 underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+                      className="absolute inset-y-0 right-0 inline-flex items-center justify-center rounded-r-xl px-3 text-slate-500 transition hover:text-indigo-600 focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-indigo-600"
                     >
-                      {showPassword ? "Hide" : "Show"}
+                      <svg
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.8"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        className="h-5 w-5"
+                        aria-hidden="true"
+                      >
+                        {showPassword ? (
+                          <>
+                            <path d="m3 3 18 18" />
+                            <path d="M10.6 10.6a2 2 0 0 0 2.8 2.8" />
+                            <path d="M9.9 5.1A11.4 11.4 0 0 1 12 4.9c6.3 0 9.8 7.1 9.8 7.1a17.4 17.4 0 0 1-3.2 3.9M6.6 6.6C3.7 8.2 2.3 12 2.3 12s3.5 7.1 9.7 7.1c1.1 0 2.1-.2 3-.6" />
+                          </>
+                        ) : (
+                          <>
+                            <path d="M2.3 12s3.5-7.1 9.7-7.1 9.8 7.1 9.8 7.1-3.5 7.1-9.8 7.1S2.3 12 2.3 12Z" />
+                            <circle cx="12" cy="12" r="3" />
+                          </>
+                        )}
+                      </svg>
                     </button>
                   </div>
                 </div>
