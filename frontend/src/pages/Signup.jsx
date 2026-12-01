@@ -58,18 +58,11 @@ const Signup = () => {
   };
 
   return (
-    <main className="relative isolate min-h-screen overflow-hidden bg-[#f5f7fb] px-4 py-8 sm:px-6 lg:px-8">
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
-        <div className="absolute -left-32 top-12 h-72 w-72 rounded-full bg-indigo-200/40 blur-3xl" />
-        <div className="absolute -right-24 bottom-0 h-96 w-96 rounded-full bg-cyan-100/60 blur-3xl" />
-      </div>
-
-      <div className="mx-auto flex min-h-[calc(100vh-4rem)] w-full max-w-6xl items-center justify-center">
-        <div className="grid w-full overflow-hidden rounded-[2rem] border border-white/80 bg-white shadow-[0_30px_100px_-40px_rgba(30,41,90,0.3)] lg:min-h-[690px] lg:grid-cols-[0.92fr_1.08fr]">
-          <aside className="relative hidden flex-col justify-between overflow-hidden bg-[#101a3a] p-10 text-white lg:flex xl:p-14">
-            <div aria-hidden="true" className="absolute -right-28 top-20 h-80 w-80 rounded-full border border-white/10" />
-            <div aria-hidden="true" className="absolute -right-12 top-36 h-64 w-64 rounded-full border border-white/10" />
-            <div aria-hidden="true" className="absolute -bottom-36 -left-24 h-96 w-96 rounded-full bg-indigo-500/20 blur-3xl" />
+    <main className="min-h-screen bg-slate-50 px-4 py-8 sm:px-6 lg:px-8">
+      <div className="mx-auto flex min-h-[calc(100vh-4rem)] w-full max-w-5xl items-center justify-center">
+        <div className="grid w-full overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-xl shadow-slate-900/5 lg:min-h-[640px] lg:grid-cols-[0.9fr_1.1fr]">
+          <aside className="relative hidden flex-col justify-between overflow-hidden bg-[#101a3a] p-10 text-white lg:flex xl:p-12">
+            <div aria-hidden="true" className="absolute -bottom-32 -right-28 h-80 w-80 rounded-full bg-indigo-500/20 blur-3xl" />
 
             <Link to="/signup" className="relative inline-flex w-fit items-center gap-3 rounded-full focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-cyan-300">
               <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-cyan-300 text-sm font-black text-[#101a3a]">F</span>
@@ -77,47 +70,29 @@ const Signup = () => {
             </Link>
 
             <div className="relative max-w-md py-12">
-              <p className="mb-5 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-medium text-cyan-100">
-                <span className="h-1.5 w-1.5 rounded-full bg-cyan-300" />
-                Your money, moving forward
-              </p>
-              <h2 className="text-4xl font-semibold leading-[1.12] tracking-tight xl:text-5xl">
-                A clearer start to your financial journey.
+              <p className="mb-4 text-xs font-semibold uppercase tracking-[0.18em] text-cyan-200">Your money, moving forward</p>
+              <h2 className="text-4xl font-semibold leading-[1.12] tracking-tight xl:text-[2.75rem]">
+                A simpler way to manage your finances.
               </h2>
               <p className="mt-5 max-w-sm text-base leading-7 text-slate-300">
-                Create your account in a few steps. We’ll send you an email to verify it before you sign in.
+                Create your account and verify your email to get started.
               </p>
-
-              <div className="mt-10 rounded-2xl border border-white/10 bg-white/[0.06] p-5 backdrop-blur-sm">
-                <div className="flex items-center gap-3">
-                  <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-cyan-300/15 text-cyan-200" aria-hidden="true">
-                    <svg viewBox="0 0 24 24" fill="none" className="h-5 w-5" stroke="currentColor" strokeWidth="1.8">
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M12 3 5 6v5c0 4.3 2.9 8.1 7 9.5 4.1-1.4 7-5.2 7-9.5V6l-7-3Z" />
-                      <path strokeLinecap="round" strokeLinejoin="round" d="m9 12 2 2 4-4" />
-                    </svg>
-                  </span>
-                  <div>
-                    <p className="text-sm font-semibold">A secure first step</p>
-                    <p className="mt-1 text-xs text-slate-300">Your password is protected, and email verification helps confirm your account.</p>
-                  </div>
-                </div>
-              </div>
             </div>
 
-            <p className="relative text-xs text-slate-400">A better way to begin.</p>
+            <p className="relative text-xs text-slate-400">Secure signup. A clearer view of your money.</p>
           </aside>
 
-          <section className="flex items-center justify-center px-6 py-10 sm:px-12 lg:px-12 xl:px-20">
+          <section className="flex items-center justify-center px-6 py-10 sm:px-12 lg:px-12 xl:px-16">
             <div className="w-full max-w-md">
               <Link to="/signup" className="mb-10 inline-flex items-center gap-2 rounded focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-indigo-600 lg:hidden">
                 <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#101a3a] text-sm font-black text-cyan-300">F</span>
                 <span className="font-semibold tracking-tight text-slate-900">Fintech</span>
               </Link>
 
-              <div className="mb-8">
-                <p className="mb-3 text-xs font-semibold uppercase tracking-[0.18em] text-indigo-600">Create an account</p>
-                <h1 className="text-3xl font-semibold tracking-tight text-slate-950 sm:text-4xl">Your next chapter starts here.</h1>
-                <p className="mt-3 text-sm leading-6 text-slate-500">Add your details below to get started. It only takes a minute.</p>
+              <div className="mb-7">
+                <p className="mb-2 text-xs font-semibold uppercase tracking-[0.16em] text-indigo-600">Get started</p>
+                <h1 className="text-3xl font-semibold tracking-tight text-slate-950 sm:text-4xl">Create your account</h1>
+                <p className="mt-2 text-sm leading-6 text-slate-500">Enter your details to get started.</p>
               </div>
 
               {isVerified && (
@@ -127,8 +102,8 @@ const Signup = () => {
                 </div>
               )}
 
-              <form className="space-y-5" onSubmit={handleSignup}>
-                <div className="grid gap-5 sm:grid-cols-2">
+              <form className="space-y-4" onSubmit={handleSignup}>
+                <div className="grid gap-4 sm:grid-cols-2">
                   <div>
                     <label htmlFor="first_name" className="text-sm font-medium text-slate-700">First name</label>
                     <input id="first_name" type="text" name="first_name" autoComplete="given-name" required placeholder="e.g. Alex" value={formData.first_name} onChange={handleChange} className={inputClassName} />
