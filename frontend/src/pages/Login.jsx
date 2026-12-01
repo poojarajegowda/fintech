@@ -1,102 +1,199 @@
-import axios from "axios"
-import { useState } from "react"
-import { Link, useNavigate } from "react-router-dom"
+import axios from "axios";
+import { useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+
+const inputClassName =
+  "mt-2 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-slate-300 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10";
 
 const Login = () => {
-  const [formData, setFormData] = useState({
-    email: "",
-    password: "",
-  })
-  const [message, setMessage] = useState("")
-  const [error, setError] = useState("")
-  const navigate = useNavigate()
+  const [formData, setFormData] = useState({ email: "", password: "" });
+  const [error, setError] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const navigate = useNavigate();
 
   const handleChange = (event) => {
-    const { name, value } = event.target
-    setFormData((previous) => ({
-      ...previous,
-      [name]: value,
-    }))
-  }
+    const { name, value } = event.target;
+    setFormData((previous) => ({ ...previous, [name]: value }));
+    setError("");
+  };
 
   const handleLogin = async (event) => {
-    event.preventDefault()
-    setMessage("")
-    setError("")
+    event.preventDefault();
+    setError("");
+    setIsSubmitting(true);
 
     try {
-      const result = await axios.post(
-        "http://localhost:3000/auth/login",
-        formData,
-        { withCredentials: true },
-      )
-
-      setMessage(result.data?.message || "Login successful!")
-      navigate("/home")
+      await axios.post("http://localhost:3000/auth/login", formData, {
+        withCredentials: true,
+      });
+      navigate("/home");
     } catch (err) {
-      setError(err.response?.data?.message || "Login failed. Please try again.")
+      setError(
+        err.response?.data?.message || "Login failed. Please try again.",
+      );
+    } finally {
+      setIsSubmitting(false);
     }
-  }
+  };
 
   return (
-    <div className="min-h-screen bg-slate-100 flex items-center justify-center px-4 py-8">
-      <div className="w-full max-w-md rounded-2xl bg-white p-8 shadow-lg">
-        <div className="mb-8 text-center">
-          <h1 className="text-3xl font-bold text-slate-900">Welcome back!</h1>
-          <p className="mt-2 text-sm text-slate-500">Sign in to your account</p>
+    <main className="min-h-screen bg-slate-50 px-4 py-8 sm:px-6 lg:px-8">
+      <div className="mx-auto flex min-h-[calc(100vh-4rem)] w-full max-w-5xl items-center justify-center">
+        <div className="grid w-full overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-xl shadow-slate-900/5 lg:min-h-[640px] lg:grid-cols-[0.9fr_1.1fr]">
+          <aside className="relative hidden flex-col justify-between overflow-hidden bg-[#101a3a] p-10 text-white lg:flex xl:p-12">
+            <div
+              aria-hidden="true"
+              className="absolute -bottom-32 -right-28 h-80 w-80 rounded-full bg-indigo-500/20 blur-3xl"
+            />
+
+            <Link
+              to="/signup"
+              className="relative inline-flex w-fit items-center gap-3 rounded-full focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-cyan-300"
+            >
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-cyan-300 text-sm font-black text-[#101a3a]">
+                F
+              </span>
+              <span className="text-lg font-semibold tracking-tight">
+                Fintech
+              </span>
+            </Link>
+
+            <div className="relative max-w-md py-12">
+              <p className="mb-4 text-xs font-semibold uppercase tracking-[0.18em] text-cyan-200">
+                Your money, moving forward
+              </p>
+              <h2 className="text-4xl font-semibold leading-[1.12] tracking-tight xl:text-[2.75rem]">
+                Good to have you back.
+              </h2>
+              <p className="mt-5 max-w-sm text-base leading-7 text-slate-300">
+                Sign in to see your accounts and pick up where you left off.
+              </p>
+            </div>
+
+            <p className="relative text-xs text-slate-400">
+              Your finances, all in one place.
+            </p>
+          </aside>
+
+          <section className="flex items-center justify-center px-6 py-10 sm:px-12 lg:px-12 xl:px-16">
+            <div className="w-full max-w-md">
+              <Link
+                to="/signup"
+                className="mb-10 inline-flex items-center gap-2 rounded focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-indigo-600 lg:hidden"
+              >
+                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#101a3a] text-sm font-black text-cyan-300">
+                  F
+                </span>
+                <span className="font-semibold tracking-tight text-slate-900">
+                  Fintech
+                </span>
+              </Link>
+
+              <div className="mb-7">
+                <p className="mb-2 text-xs font-semibold uppercase tracking-[0.16em] text-indigo-600">
+                  Welcome back
+                </p>
+                <h1 className="text-3xl font-semibold tracking-tight text-slate-950 sm:text-4xl">
+                  Sign in to your account
+                </h1>
+                <p className="mt-2 text-sm leading-6 text-slate-500">
+                  Enter your email and password to continue.
+                </p>
+              </div>
+
+              <form className="space-y-5" onSubmit={handleLogin}>
+                <div>
+                  <label
+                    htmlFor="email"
+                    className="text-sm font-medium text-slate-700"
+                  >
+                    Email address
+                  </label>
+                  <input
+                    id="email"
+                    type="email"
+                    name="email"
+                    autoComplete="email"
+                    autoCapitalize="none"
+                    spellCheck="false"
+                    required
+                    placeholder="you@example.com"
+                    value={formData.email}
+                    onChange={handleChange}
+                    aria-invalid={Boolean(error)}
+                    className={inputClassName}
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="password"
+                    className="text-sm font-medium text-slate-700"
+                  >
+                    Password
+                  </label>
+                  <div className="relative">
+                    <input
+                      id="password"
+                      type={showPassword ? "text" : "password"}
+                      name="password"
+                      autoComplete="current-password"
+                      required
+                      placeholder="Enter your password"
+                      value={formData.password}
+                      onChange={handleChange}
+                      aria-invalid={Boolean(error)}
+                      aria-describedby={error ? "login-error" : undefined}
+                      className={`${inputClassName} pr-16`}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((visible) => !visible)}
+                      aria-pressed={showPassword}
+                      aria-label={showPassword ? "Hide password" : "Show password"}
+                      className="absolute right-3 top-[calc(50%+4px)] -translate-y-1/2 rounded px-1 text-xs font-semibold text-indigo-600 underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+                    >
+                      {showPassword ? "Hide" : "Show"}
+                    </button>
+                  </div>
+                </div>
+
+                {error && (
+                  <p
+                    id="login-error"
+                    role="alert"
+                    className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700"
+                  >
+                    {error}
+                  </p>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={isSubmitting}
+                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-3.5 text-sm font-semibold text-white shadow-lg shadow-indigo-600/20 transition hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 disabled:cursor-wait disabled:opacity-70"
+                >
+                  {isSubmitting ? "Signing you in…" : "Sign in"}
+                  {!isSubmitting && <span aria-hidden="true">→</span>}
+                </button>
+              </form>
+
+              <p className="mt-7 text-center text-sm text-slate-500">
+                Don&apos;t have an account?{" "}
+                <Link
+                  to="/signup"
+                  className="font-semibold text-indigo-600 underline-offset-4 hover:underline focus-visible:rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+                >
+                  Create account
+                </Link>
+              </p>
+            </div>
+          </section>
         </div>
-
-        <form className="space-y-5" onSubmit={handleLogin}>
-          <div>
-            <label className="mb-2 block text-sm font-medium text-slate-700">
-              Email Address
-            </label>
-            <input
-              type="email"
-              name="email"
-              required
-              placeholder="Enter your email"
-              value={formData.email}
-              onChange={handleChange}
-              className="w-full rounded-lg border border-slate-300 px-4 py-3 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
-            />
-          </div>
-
-          <div>
-            <label className="mb-2 block text-sm font-medium text-slate-700">
-              Password
-            </label>
-            <input
-              type="password"
-              name="password"
-              required
-              placeholder="Enter your password"
-              value={formData.password}
-              onChange={handleChange}
-              className="w-full rounded-lg border border-slate-300 px-4 py-3 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
-            />
-          </div>
-
-          {message && <p className="text-sm text-green-600">{message}</p>}
-          {error && <p className="text-sm text-red-600">{error}</p>}
-
-          <button
-            type="submit"
-            className="w-full rounded-lg bg-blue-600 py-3 font-semibold text-white transition hover:bg-blue-700"
-          >
-            Login
-          </button>
-        </form>
-
-        <p className="mt-6 text-center text-sm text-slate-600">
-          Don&apos;t have an account?{" "}
-          <Link to="/signup" className="font-semibold text-blue-600 hover:underline">
-            Create account
-          </Link>
-        </p>
       </div>
-    </div>
-  )
-}
+    </main>
+  );
+};
 
-export default Login
+export default Login;
