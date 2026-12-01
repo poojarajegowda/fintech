@@ -127,12 +127,20 @@ const Login = () => {
                 </div>
 
                 <div>
-                  <label
-                    htmlFor="password"
-                    className="text-sm font-medium text-slate-700"
-                  >
-                    Password
-                  </label>
+                  <div className="flex items-center justify-between gap-3">
+                    <label
+                      htmlFor="password"
+                      className="text-sm font-medium text-slate-700"
+                    >
+                      Password
+                    </label>
+                    <Link
+                      to="/forgot-password"
+                      className="text-xs font-semibold text-indigo-600 underline-offset-4 hover:underline focus-visible:rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+                    >
+                      Forgot password?
+                    </Link>
+                  </div>
                   <div
                     className={`mt-2 flex w-full items-center overflow-hidden rounded-xl border bg-white shadow-sm transition focus-within:ring-4 ${
                       error

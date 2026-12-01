@@ -1,9 +1,11 @@
-import { randomBytes } from "node:crypto";
 import bcrypt from "bcrypt";
 import { z } from "zod";
 import pool from "../config/db.js";
 import transporter from "../config/email.js";
-import { hashVerificationToken } from "../utils/token.js";
+import {
+  generateVerificationToken,
+  hashVerificationToken,
+} from "../utils/token.js";
 import { passwordResetSchema } from "../validations/authValidations.js";
 
 const forgotPasswordSchema = z.object({
@@ -112,7 +114,7 @@ export const requestPasswordReset = async (req, res) => {
 
     if (users.length > 0) {
       const user = users[0];
-      const token = randomBytes(32).toString("hex");
+      const token = generateVerificationToken();
       const tokenHash = hashVerificationToken(token);
       const expiresAt = new Date(Date.now() + RESET_TOKEN_LIFETIME_MS);
 
