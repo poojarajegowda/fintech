@@ -121,7 +121,11 @@ export const login= async(req,res)=>{
             const isPasswordMatch= await bcrypt.compare(password,user.password_hash)
             if(isPasswordMatch){
 
-                const token= jwt.sign({id:user.id},process.env.SECRET_KEY,{expiresIn: "1h"})
+                const token= jwt.sign(
+                    { id: user.id, auth_version: Number(user.auth_version) || 0 },
+                    process.env.SECRET_KEY,
+                    { expiresIn: "1h" },
+                )
                  res.cookie("token",token,{
                     httpOnly: true,
                     secure: process.env.NODE_ENV === "production",

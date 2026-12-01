@@ -1,11 +1,10 @@
 import express from "express"
-import dotenv from "dotenv"
+import "./config/loadEnv.js";
 import authRouter from "./routes/authRouter.js";
 import cookieParser from "cookie-parser";
 import profileRouter from "./routes/profileRouter.js";
 import cors from "cors"
-
-dotenv.config();
+import passwordRouter from "./routes/passwordRouter.js";
 
 const app= express();
 app.use(cors({
@@ -19,6 +18,7 @@ app.use(cookieParser());
 
 
 app.use("/auth",authRouter);
+app.use("/auth",passwordRouter)
 app.use("/auth",profileRouter);
 
 
