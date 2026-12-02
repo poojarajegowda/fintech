@@ -1,3 +1,8 @@
+import { useState } from "react";
+import { useNavigate } from "react-router-dom";
+import api from "../api/client";
+import { useAuth } from "../auth/useAuth";
+
 const Icon = ({ children, className = "h-5 w-5" }) => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
     {children}
@@ -18,7 +23,25 @@ const transactions = [
   { name: "Spotify Premium", category: "Subscription", date: "Yesterday, 8:00 AM", amount: "−$10.99", mark: "◖", color: "bg-green-100 text-green-700" },
 ]
 
-const Home = () => (
+const Home = () => {
+  const { user, setUser } = useAuth();
+  const [isSigningOut, setIsSigningOut] = useState(false);
+  const navigate = useNavigate();
+
+  const handleLogout = async () => {
+    setIsSigningOut(true);
+    try {
+      await api.post("/auth/logout");
+    } catch {
+      // Clear local access to the protected screen even if the network is unavailable.
+    } finally {
+      setUser(null);
+      navigate("/login", { replace: true });
+      setIsSigningOut(false);
+    }
+  };
+
+  return (
   <main className="min-h-screen bg-[#f5f7fb] text-slate-900">
     <div className="mx-auto flex min-h-screen max-w-[1600px]">
       <aside className="hidden w-[250px] shrink-0 flex-col border-r border-slate-200/80 bg-white px-5 py-7 lg:flex">
@@ -38,24 +61,24 @@ const Home = () => (
           <p className="mt-1 text-xs leading-5 text-slate-300">Set a goal and make progress every day.</p>
           <button className="mt-4 w-full rounded-lg bg-white/10 px-3 py-2 text-xs font-semibold text-white transition hover:bg-white/20">Explore goals <span className="ml-1">→</span></button>
         </div>
-        <button className="mt-5 flex items-center gap-3 rounded-xl p-2 text-left hover:bg-slate-50">
+        <button onClick={handleLogout} disabled={isSigningOut} className="mt-5 flex items-center gap-3 rounded-xl p-2 text-left hover:bg-slate-50 disabled:opacity-60">
           <span className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-indigo-200 to-cyan-100 text-xs font-bold text-indigo-800">JD</span>
-          <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">Jordan Davis</span><span className="block text-xs text-slate-400">Personal account</span></span>
-          <span className="text-slate-400">···</span>
+          <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{user?.full_name || "Account"}</span><span className="block text-xs text-slate-400">{isSigningOut ? "Signing out…" : "Sign out"}</span></span>
+          <span className="text-slate-400" aria-hidden="true">↗</span>
         </button>
       </aside>
 
       <section className="min-w-0 flex-1 px-5 py-6 sm:px-8 lg:px-10 lg:py-9">
         <header className="mb-9 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 lg:hidden"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#172554] font-black text-cyan-300">F</span><span className="font-bold">Fintech.</span></div>
-          <div className="hidden lg:block"><p className="text-sm text-slate-500">Monday, October 21, 2024</p><h1 className="mt-1 text-2xl font-bold tracking-tight">Good morning, Jordan <span aria-hidden="true">✦</span></h1></div>
+          <div className="hidden lg:block"><p className="text-sm text-slate-500">Monday, October 21, 2024</p><h1 className="mt-1 text-2xl font-bold tracking-tight">Good morning, {user?.full_name?.split(" ")[0] || "there"} <span aria-hidden="true">✦</span></h1></div>
           <div className="ml-auto flex items-center gap-3">
             <button aria-label="Search" className="hidden h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-500 transition hover:border-slate-300 sm:flex"><Icon><circle cx="10.8" cy="10.8" r="6.8" /><path d="m16 16 4 4" /></Icon></button>
             <button aria-label="Notifications" className="relative flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-500 transition hover:border-slate-300"><Icon><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" /></Icon><span className="absolute right-2 top-2 h-2 w-2 rounded-full border-2 border-white bg-rose-500" /></button>
             <button className="flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-indigo-600/20 transition hover:bg-indigo-700"><span className="text-lg leading-none">+</span><span className="hidden sm:inline">Add money</span></button>
           </div>
         </header>
-        <div className="mb-7 lg:hidden"><p className="text-sm text-slate-500">Monday, October 21, 2024</p><h1 className="mt-1 text-2xl font-bold tracking-tight">Good morning, Jordan <span aria-hidden="true">✦</span></h1></div>
+        <div className="mb-7 lg:hidden"><p className="text-sm text-slate-500">Monday, October 21, 2024</p><h1 className="mt-1 text-2xl font-bold tracking-tight">Good morning, {user?.full_name?.split(" ")[0] || "there"} <span aria-hidden="true">✦</span></h1></div>
 
         <div className="grid gap-5 xl:grid-cols-[1.65fr_1fr]">
           <article className="relative overflow-hidden rounded-[26px] bg-[#172554] p-6 text-white shadow-xl shadow-indigo-950/10 sm:p-8">
@@ -86,6 +109,7 @@ const Home = () => (
       </section>
     </div>
   </main>
-)
+  );
+};
 
 export default Home

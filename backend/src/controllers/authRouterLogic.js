@@ -2,9 +2,16 @@
 import pool from "../config/db.js";
 import bcrypt from "bcrypt"
 import { signupSchema } from "../validations/authValidations.js";
-import jwt from "jsonwebtoken";
 import { generateVerificationToken, hashVerificationToken } from "../utils/token.js";
 import transporter from "../config/email.js";
+import {
+  clearAuthCookies,
+  createAccessToken,
+  createRefreshSession,
+  revokeRefreshSession,
+  setAccessCookie,
+  setRefreshCookie,
+} from "./refreshTokenLogic.js";
 
 
 export const signup= async(req,res)=>{
@@ -121,17 +128,13 @@ export const login= async(req,res)=>{
             const isPasswordMatch= await bcrypt.compare(password,user.password_hash)
             if(isPasswordMatch){
 
-                const token= jwt.sign({id:user.id},process.env.SECRET_KEY,{expiresIn: "1h"})
-                 res.cookie("token",token,{
-                    httpOnly: true,
-                    secure: process.env.NODE_ENV === "production",
-                     sameSite: "lax",
-                     maxAge: 60 * 60 * 1000
-                 })
+                const accessToken = createAccessToken(user.id);
+                const session = await createRefreshSession(user);
+                setAccessCookie(res, accessToken);
+                setRefreshCookie(res, session.refreshToken, session.expiresAt);
 
                 res.status(200).json({
                     message:"Loggedin successfull",
-                    token,
                     data:{
                         first_name: user.first_name,
                        last_name: user.last_name,
@@ -153,12 +156,14 @@ export const login= async(req,res)=>{
     }
 }
 
-export const logout=(req,res)=>{
+export const logout=async(req,res)=>{
     try{
-        res.cookie("token",null,{expiresIn:new Date(Date.now())})
-        res.send("Logged out successfully")
+        await revokeRefreshSession(req.cookies?.refreshToken);
+        clearAuthCookies(res);
+        res.status(200).json({ message: "Logged out successfully" });
 
     }catch(err){
+        clearAuthCookies(res);
         res.status(500).json({
             message:"PLease try again later"
         })

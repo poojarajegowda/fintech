@@ -14,8 +14,6 @@ export const authMiddleware= (req,res,next)=>{
 
     const decoded= jwt.verify(token,process.env.SECRET_KEY)
 
-    console.log(decoded)
-
     //attach the decoded payload to the request
     req.loggedInUser= decoded
     

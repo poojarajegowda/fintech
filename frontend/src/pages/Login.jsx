@@ -1,6 +1,7 @@
-import axios from "axios";
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import api from "../api/client";
+import { useAuth } from "../auth/useAuth";
 
 const inputClassName =
   "w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-slate-300 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10";
@@ -11,6 +12,8 @@ const Login = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const navigate = useNavigate();
+  const location = useLocation();
+  const { setUser } = useAuth();
 
   const handleChange = (event) => {
     const { name, value } = event.target;
@@ -24,10 +27,12 @@ const Login = () => {
     setIsSubmitting(true);
 
     try {
-      await axios.post("http://localhost:3000/auth/login", formData, {
-        withCredentials: true,
+      const { data } = await api.post("/auth/login", formData);
+      setUser({
+        full_name: `${data.data.first_name} ${data.data.last_name}`,
+        email: data.data.email,
       });
-      navigate("/home");
+      navigate(location.state?.from?.pathname || "/home", { replace: true });
     } catch (err) {
       setError(
         err.response?.data?.message || "Login failed. Please try again.",
