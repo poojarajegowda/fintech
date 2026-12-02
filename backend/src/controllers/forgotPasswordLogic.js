@@ -18,7 +18,7 @@ export const forgotPassword = async (req, res) => {
       });
     }
 
-    const resetToken = generateVerificationToken();
+const resetToken = generateVerificationToken();
 
 const hashedToken = hashVerificationToken(resetToken);
 

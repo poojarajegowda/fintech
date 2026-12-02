@@ -56,7 +56,7 @@ const ForgotPassword = () => {
                 Account recovery
               </p>
               <h1 className="text-4xl font-semibold leading-[1.12] tracking-tight xl:text-[2.75rem]">
-                We’ll help you get back in.
+                We'll help you get back in.
               </h1>
               <p className="mt-5 max-w-sm text-base leading-7 text-slate-300">
                 Request a secure link to choose a new password.
