@@ -4,15 +4,15 @@ export const authMiddleware= (req,res,next)=>{
 
     try{
 
-    const {token} =req.cookies;
+    const {accessToken} =req.cookies;
 
-    if(!token){
+    if(!accessToken){
         return res.status(401).json({
             message:"PLease login"
         })
     }
 
-    const decoded= jwt.verify(token,process.env.SECRET_KEY)
+    const decoded= jwt.verify(accessToken,process.env.ACCESS_TOKEN_SECRET)
 
     console.log(decoded)
 
