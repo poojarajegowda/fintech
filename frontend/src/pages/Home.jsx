@@ -1,3 +1,7 @@
+import { useState } from "react";
+import { useNavigate } from "react-router-dom";
+import axios from "axios";
+
 const Icon = ({ children, className = "h-5 w-5" }) => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
     {children}
@@ -18,7 +22,30 @@ const transactions = [
   { name: "Spotify Premium", category: "Subscription", date: "Yesterday, 8:00 AM", amount: "−$10.99", mark: "◖", color: "bg-green-100 text-green-700" },
 ]
 
-const Home = () => (
+const Home = () => {
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const [logoutError, setLogoutError] = useState("");
+  const navigate = useNavigate();
+
+  const handleLogout = async () => {
+    setIsLoggingOut(true);
+    setLogoutError("");
+
+    try {
+      await axios.post("http://localhost:3000/auth/logout", {}, {
+        withCredentials: true,
+      });
+      navigate("/login", { replace: true });
+    } catch (error) {
+      setLogoutError(
+        error.response?.data?.message || "Could not sign out. Please try again.",
+      );
+    } finally {
+      setIsLoggingOut(false);
+    }
+  };
+
+  return (
   <main className="min-h-screen bg-[#f5f7fb] text-slate-900">
     <div className="mx-auto flex min-h-screen max-w-[1600px]">
       <aside className="hidden w-[250px] shrink-0 flex-col border-r border-slate-200/80 bg-white px-5 py-7 lg:flex">
@@ -52,9 +79,21 @@ const Home = () => (
           <div className="ml-auto flex items-center gap-3">
             <button aria-label="Search" className="hidden h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-500 transition hover:border-slate-300 sm:flex"><Icon><circle cx="10.8" cy="10.8" r="6.8" /><path d="m16 16 4 4" /></Icon></button>
             <button aria-label="Notifications" className="relative flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-500 transition hover:border-slate-300"><Icon><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" /></Icon><span className="absolute right-2 top-2 h-2 w-2 rounded-full border-2 border-white bg-rose-500" /></button>
+            <button
+              type="button"
+              onClick={handleLogout}
+              disabled={isLoggingOut}
+              aria-label="Sign out"
+              title="Sign out"
+              className="flex h-10 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-600 transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 disabled:cursor-wait disabled:opacity-60"
+            >
+              <Icon><path d="M10 17l5-5-5-5M15 12H3" /><path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6" /></Icon>
+              <span className="hidden sm:inline">{isLoggingOut ? "Signing out…" : "Sign out"}</span>
+            </button>
             <button className="flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-indigo-600/20 transition hover:bg-indigo-700"><span className="text-lg leading-none">+</span><span className="hidden sm:inline">Add money</span></button>
           </div>
         </header>
+        {logoutError && <p role="alert" className="mb-5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{logoutError}</p>}
         <div className="mb-7 lg:hidden"><p className="text-sm text-slate-500">Monday, October 21, 2024</p><h1 className="mt-1 text-2xl font-bold tracking-tight">Good morning, Jordan <span aria-hidden="true">✦</span></h1></div>
 
         <div className="grid gap-5 xl:grid-cols-[1.65fr_1fr]">
@@ -86,6 +125,7 @@ const Home = () => (
       </section>
     </div>
   </main>
-)
+  );
+};
 
 export default Home
