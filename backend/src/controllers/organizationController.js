@@ -118,8 +118,14 @@ export const listOrganizationMembers = async (req, res) => {
         new Date(member.invitation_expires_at).getTime() <= Date.now()
         ? "expired"
         : member.status,
+      can_remove: String(member.id) !== String(req.loggedInUser.id) &&
+        member.role !== "owner" &&
+        (membership.role === "owner" || (membership.role === "admin" && member.role === "member")),
     }));
-    return res.status(200).json({ data: membersWithInvitationState });
+    return res.status(200).json({
+      data: membersWithInvitationState,
+      currentUserId: req.loggedInUser.id,
+    });
   } catch (error) {
     console.error("List organization members failed:", error.message);
     return res.status(500).json({ message: "Unable to load organization members right now." });
@@ -226,6 +232,82 @@ export const createOrganizationInvitation = async (req, res) => {
     }
     console.error("Create organization invitation failed:", error.message);
     return res.status(500).json({ message: "Unable to send this invitation right now." });
+  }
+};
+
+export const removeOrganizationMember = async (req, res) => {
+  const organizationId = parseId(req.params.organizationId);
+  const membershipId = parseId(req.params.membershipId);
+  if (!organizationId || !membershipId) {
+    return res.status(400).json({ message: "Invalid organization or membership id." });
+  }
+
+  try {
+    const requesterMembership = await getMembership(organizationId, req.loggedInUser.id);
+    if (!requesterMembership || !["owner", "admin"].includes(requesterMembership.role)) {
+      return res.status(403).json({ message: "Only organization owners and admins can remove members." });
+    }
+
+    const connection = await pool.getConnection();
+    let transactionStarted = false;
+    try {
+      await connection.beginTransaction();
+      transactionStarted = true;
+      const [rows] = await connection.query(
+        `SELECT id, user_id, role, status
+         FROM organization_member
+         WHERE id = ? AND organization_id = ? AND status IN ('active', 'pending')
+         LIMIT 1 FOR UPDATE`,
+        [membershipId, organizationId],
+      );
+      const target = rows[0];
+      if (!target) {
+        await connection.rollback();
+        transactionStarted = false;
+        return res.status(404).json({ message: "Active member or pending invitation not found." });
+      }
+      if (target.role === "owner") {
+        await connection.rollback();
+        transactionStarted = false;
+        return res.status(403).json({ message: "The organization owner cannot be removed." });
+      }
+      if (String(target.user_id) === String(req.loggedInUser.id)) {
+        await connection.rollback();
+        transactionStarted = false;
+        return res.status(409).json({ message: "You cannot remove your own organization access." });
+      }
+      if (requesterMembership.role === "admin" && target.role !== "member") {
+        await connection.rollback();
+        transactionStarted = false;
+        return res.status(403).json({ message: "Admins can remove members, but not other admins." });
+      }
+
+      await connection.query(
+        `UPDATE organization_member
+         SET status = 'revoked', invitation_token_hash = NULL, invitation_expires_at = NULL
+         WHERE id = ?`,
+        [membershipId],
+      );
+      await connection.commit();
+      transactionStarted = false;
+      return res.status(200).json({
+        message: target.status === "pending" ? "Invitation revoked." : "Member removed from the organization.",
+      });
+    } catch (error) {
+      if (transactionStarted) {
+        try {
+          await connection.rollback();
+        } catch {
+          console.error("Could not roll back organization member removal");
+        }
+      }
+      throw error;
+    } finally {
+      connection.release();
+    }
+  } catch (error) {
+    console.error("Remove organization member failed:", error.message);
+    return res.status(500).json({ message: "Unable to remove this member right now." });
   }
 };
 
