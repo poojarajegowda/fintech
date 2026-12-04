@@ -221,7 +221,7 @@ await pool.query(
 );
 
 return res.redirect(
-  "http://localhost:5173/signup?verified=true"
+  "http://localhost:5173/login"
 );
 
   } catch (error) {

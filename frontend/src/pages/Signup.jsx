@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { useState } from "react";
+import { Link } from "react-router-dom";
 import axiosInstance from "../api/AxiosInstance";
 
 const inputClassName =
@@ -15,16 +15,7 @@ const Signup = () => {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
-  const isVerified = searchParams.get("verified") === "true";
 
-  useEffect(() => {
-    if (isVerified) {
-      const timer = setTimeout(() => navigate("/login"), 2000);
-      return () => clearTimeout(timer);
-    }
-  }, [isVerified, navigate]);
 
   const handleChange = (event) => {
     const { name, value } = event.target;
@@ -91,13 +82,6 @@ const Signup = () => {
                 <h1 className="text-3xl font-semibold tracking-tight text-slate-950 sm:text-4xl">Create your account</h1>
                 <p className="mt-2 text-sm leading-6 text-slate-500">Enter your details to get started.</p>
               </div>
-
-              {isVerified && (
-                <div role="status" className="mb-6 flex gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
-                  <span aria-hidden="true">✓</span>
-                  <p>Email verified successfully. Taking you to login…</p>
-                </div>
-              )}
 
               <form className="space-y-4" onSubmit={handleSignup}>
                 <div className="grid gap-4 sm:grid-cols-2">
