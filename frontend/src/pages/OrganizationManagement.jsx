@@ -14,6 +14,7 @@ const OrganizationManagement = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [isCreating, setIsCreating] = useState(false);
   const [isSendingInvitation, setIsSendingInvitation] = useState(false);
+  const [removingMembershipId, setRemovingMembershipId] = useState(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
@@ -88,6 +89,24 @@ const OrganizationManagement = () => {
       setError(requestError.response?.data?.message || "Could not send this invitation.");
     } finally {
       setIsSendingInvitation(false);
+    }
+  };
+
+  const handleRemoveMember = async (member) => {
+    setError("");
+    setNotice("");
+    setRemovingMembershipId(member.membership_id);
+    try {
+      await axiosInstance.delete(
+        `/organizations/${selectedOrganizationId}/members/${member.membership_id}`,
+      );
+      const { data } = await axiosInstance.get(`/organizations/${selectedOrganizationId}/members`);
+      setMembers(data.data || []);
+      setNotice(member.status === "active" ? "Member removed from the organization." : "Invitation revoked.");
+    } catch (requestError) {
+      setError(requestError.response?.data?.message || "Could not remove this member.");
+    } finally {
+      setRemovingMembershipId(null);
     }
   };
 
@@ -179,6 +198,19 @@ const OrganizationManagement = () => {
                               <span className="ml-2 rounded-full bg-amber-50 px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-amber-700">
                                 {member.status === "expired" ? "Expired" : "Pending"}
                               </span>
+                            )}
+                            {member.can_remove && (
+                              <button
+                                type="button"
+                                onClick={() => handleRemoveMember(member)}
+                                disabled={removingMembershipId !== null}
+                                aria-label={`${member.status === "active" ? "Remove" : "Revoke invitation for"} ${member.email}`}
+                                className="ml-3 rounded-lg px-2 py-1 text-xs font-semibold text-rose-600 transition hover:bg-rose-50 hover:text-rose-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-600 disabled:cursor-wait disabled:opacity-50"
+                              >
+                                {removingMembershipId === member.membership_id
+                                  ? "Removing…"
+                                  : member.status === "active" ? "Remove" : "Revoke"}
+                              </button>
                             )}
                           </td>
                         </tr>

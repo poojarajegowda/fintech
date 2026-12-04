@@ -6,6 +6,7 @@ import {
   getOrganizationInvitation,
   listOrganizationMembers,
   listOrganizations,
+  removeOrganizationMember,
 } from "../controllers/organizationController.js";
 import { authMiddleware } from "../middleware/authMiddleware.js";
 
@@ -18,6 +19,7 @@ organizationRouter.use(authMiddleware);
 organizationRouter.get("/", listOrganizations);
 organizationRouter.post("/", createOrganization);
 organizationRouter.get("/:organizationId/members", listOrganizationMembers);
+organizationRouter.delete("/:organizationId/members/:membershipId", removeOrganizationMember);
 organizationRouter.post("/:organizationId/invitations", createOrganizationInvitation);
 
 export default organizationRouter;
