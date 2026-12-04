@@ -13,7 +13,7 @@ const OrganizationManagement = () => {
   const [memberRole, setMemberRole] = useState("member");
   const [isLoading, setIsLoading] = useState(true);
   const [isCreating, setIsCreating] = useState(false);
-  const [isAddingMember, setIsAddingMember] = useState(false);
+  const [isSendingInvitation, setIsSendingInvitation] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
@@ -68,14 +68,14 @@ const OrganizationManagement = () => {
     }
   };
 
-  const handleAddMember = async (event) => {
+  const handleSendInvitation = async (event) => {
     event.preventDefault();
     if (!selectedOrganizationId) return;
     setError("");
     setNotice("");
-    setIsAddingMember(true);
+    setIsSendingInvitation(true);
     try {
-      await axiosInstance.post(`/organizations/${selectedOrganizationId}/members`, {
+      await axiosInstance.post(`/organizations/${selectedOrganizationId}/invitations`, {
         email: memberEmail,
         role: memberRole,
       });
@@ -83,11 +83,11 @@ const OrganizationManagement = () => {
       setMembers(data.data || []);
       setMemberEmail("");
       setMemberRole("member");
-      setNotice("User added to the organization.");
+      setNotice("Invitation sent. The user will become a member after accepting it.");
     } catch (requestError) {
-      setError(requestError.response?.data?.message || "Could not add this user.");
+      setError(requestError.response?.data?.message || "Could not send this invitation.");
     } finally {
-      setIsAddingMember(false);
+      setIsSendingInvitation(false);
     }
   };
 
@@ -103,7 +103,7 @@ const OrganizationManagement = () => {
         <header className="mb-8 mt-7">
           <p className="text-xs font-semibold uppercase tracking-[0.16em] text-indigo-600">Workspace setup</p>
           <h1 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">Organizations</h1>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">Create your firm workspace, then add verified Fintech accounts and give each person the right access.</p>
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">Create your firm workspace and invite people by email. They become members only after accepting the invitation.</p>
         </header>
 
         {error && <p role="alert" className="mb-5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</p>}
@@ -128,7 +128,7 @@ const OrganizationManagement = () => {
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <h2 className="text-lg font-semibold tracking-tight">Organization members</h2>
-                <p className="mt-1 text-sm leading-6 text-slate-500">Add an existing account by its verified email address.</p>
+                <p className="mt-1 text-sm leading-6 text-slate-500">Invite someone using their email address.</p>
               </div>
               {organizations.length > 0 && (
                 <select aria-label="Select organization" value={selectedOrganizationId} onChange={(event) => { setError(""); setMembers([]); setSelectedOrganizationId(event.target.value); }} className="max-w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700">
@@ -148,9 +148,9 @@ const OrganizationManagement = () => {
                   <p className="mt-1 font-semibold text-indigo-950">{selectedOrganization?.name}</p>
                 </div>
 
-                <form onSubmit={handleAddMember} className="mt-5 grid gap-3 sm:grid-cols-[1fr_130px_auto] sm:items-end">
+                <form onSubmit={handleSendInvitation} className="mt-5 grid gap-3 sm:grid-cols-[1fr_130px_auto] sm:items-end">
                   <div>
-                    <label htmlFor="member-email" className="text-sm font-medium text-slate-700">User email</label>
+                    <label htmlFor="member-email" className="text-sm font-medium text-slate-700">Invite email</label>
                     <input id="member-email" type="email" required autoComplete="email" value={memberEmail} onChange={(event) => setMemberEmail(event.target.value)} placeholder="colleague@example.com" className={fieldClass} />
                   </div>
                   <div>
@@ -160,8 +160,8 @@ const OrganizationManagement = () => {
                       <option value="admin" disabled={selectedOrganization?.role !== "owner"}>Admin</option>
                     </select>
                   </div>
-                  <button type="submit" disabled={isAddingMember} className="rounded-xl border border-indigo-600 px-4 py-3 text-sm font-semibold text-indigo-700 transition hover:bg-indigo-50 disabled:cursor-wait disabled:opacity-60">
-                    {isAddingMember ? "Adding…" : "Add user"}
+                  <button type="submit" disabled={isSendingInvitation} className="rounded-xl border border-indigo-600 px-4 py-3 text-sm font-semibold text-indigo-700 transition hover:bg-indigo-50 disabled:cursor-wait disabled:opacity-60">
+                    {isSendingInvitation ? "Sending…" : "Send invite"}
                   </button>
                 </form>
 
@@ -170,17 +170,24 @@ const OrganizationManagement = () => {
                     <thead><tr className="border-b border-slate-100 text-xs uppercase tracking-wide text-slate-400"><th className="pb-3 font-semibold">User</th><th className="pb-3 font-semibold">Email</th><th className="pb-3 font-semibold">Role</th></tr></thead>
                     <tbody className="divide-y divide-slate-100">
                       {members.map((member) => (
-                        <tr key={member.id}>
+                        <tr key={member.membership_id}>
                           <td className="py-3 pr-3 font-medium text-slate-800">{member.first_name} {member.last_name}</td>
                           <td className="py-3 pr-3 text-slate-500">{member.email}</td>
-                          <td className="py-3 capitalize text-slate-600">{member.role}</td>
+                          <td className="py-3">
+                            <span className="capitalize text-slate-600">{member.role}</span>
+                            {member.status !== "active" && (
+                              <span className="ml-2 rounded-full bg-amber-50 px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-amber-700">
+                                {member.status === "expired" ? "Expired" : "Pending"}
+                              </span>
+                            )}
+                          </td>
                         </tr>
                       ))}
                       {!members.length && <tr><td colSpan="3" className="py-5 text-center text-slate-500">No members to show yet.</td></tr>}
                     </tbody>
                   </table>
                 </div>
-                <p className="mt-4 text-xs leading-5 text-slate-400">Users must sign up and verify their email before they can be added. Admins can add members; only the owner can add another admin.</p>
+                <p className="mt-4 text-xs leading-5 text-slate-400">Invitations expire after 7 days. Enter a pending invite’s email again to resend it. Recipients must sign in with the invited email and accept. Admins can invite members; only the owner can invite another admin.</p>
               </>
             )}
           </section>

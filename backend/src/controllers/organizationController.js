@@ -1,4 +1,17 @@
 import pool from "../config/db.js";
+import transporter from "../config/email.js";
+import { generateVerificationToken, hashVerificationToken } from "../utils/token.js";
+
+const INVITATION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+const APP_URL = (process.env.FRONTEND_URL || "http://localhost:5173").replace(/\/$/, "");
+
+const escapeHtml = (value) => value.replace(/[&<>"']/g, (character) => ({
+  "&": "&amp;",
+  "<": "&lt;",
+  ">": "&gt;",
+  '"': "&quot;",
+  "'": "&#39;",
+})[character]);
 
 const parseId = (value) => {
   const id = Number(value);
@@ -8,14 +21,14 @@ const parseId = (value) => {
 const getMembership = async (organizationId, userId) => {
   const [rows] = await pool.query(
     `SELECT role FROM organization_member
-     WHERE organization_id = ? AND user_id = ? LIMIT 1`,
+     WHERE organization_id = ? AND user_id = ? AND status = 'active' LIMIT 1`,
     [organizationId, userId],
   );
   return rows[0] || null;
 };
 
 export const createOrganization = async (req, res) => {
-  const name = typeof req.body.name === "string" ? req.body.name.trim() : "";
+  const name = typeof req.body?.name === "string" ? req.body.name.trim() : "";
   if (!name || name.length > 150) {
     return res.status(400).json({ message: "Organization name is required (up to 150 characters)." });
   }
@@ -29,10 +42,15 @@ export const createOrganization = async (req, res) => {
       "INSERT INTO organization (name, created_by_user_id) VALUES (?, ?)",
       [name, req.loggedInUser.id],
     );
+    const [owners] = await connection.query(
+      "SELECT LOWER(email) AS email FROM `user` WHERE id = ? LIMIT 1",
+      [req.loggedInUser.id],
+    );
+    if (!owners.length) throw new Error("Authenticated organization owner no longer exists");
     await connection.query(
-      `INSERT INTO organization_member (organization_id, user_id, role, added_by_user_id)
-       VALUES (?, ?, 'owner', ?)`,
-      [organizationResult.insertId, req.loggedInUser.id, req.loggedInUser.id],
+      `INSERT INTO organization_member (organization_id, user_id, invite_email, role, added_by_user_id)
+       VALUES (?, ?, ?, 'owner', ?)`,
+      [organizationResult.insertId, req.loggedInUser.id, owners[0].email, req.loggedInUser.id],
     );
     await connection.commit();
     transactionStarted = false;
@@ -62,7 +80,7 @@ export const listOrganizations = async (req, res) => {
       `SELECT o.id, o.name, o.created_at, om.role
        FROM organization o
        JOIN organization_member om ON om.organization_id = o.id
-       WHERE om.user_id = ?
+       WHERE om.user_id = ? AND om.status = 'active'
        ORDER BY o.name ASC`,
       [req.loggedInUser.id],
     );
@@ -82,26 +100,38 @@ export const listOrganizationMembers = async (req, res) => {
     if (!membership) return res.status(403).json({ message: "You are not a member of this organization." });
 
     const [members] = await pool.query(
-      `SELECT u.id, u.first_name, u.last_name, u.email, om.role, om.created_at AS joined_at
+      `SELECT om.id AS membership_id, u.id, u.first_name, u.last_name,
+              COALESCE(u.email, om.invite_email) AS email,
+              om.role, om.status, om.created_at AS joined_at,
+              om.invitation_expires_at
        FROM organization_member om
-       JOIN user u ON u.id = om.user_id
+       LEFT JOIN user u ON u.id = om.user_id
        WHERE om.organization_id = ?
-       ORDER BY FIELD(om.role, 'owner', 'admin', 'member'), u.first_name, u.last_name`,
-      [organizationId],
+         AND (om.status = 'active' OR (om.status = 'pending' AND ? IN ('owner', 'admin')))
+       ORDER BY FIELD(om.status, 'active', 'pending'),
+                FIELD(om.role, 'owner', 'admin', 'member'), u.first_name, u.last_name`,
+      [organizationId, membership.role],
     );
-    return res.status(200).json({ data: members });
+    const membersWithInvitationState = members.map((member) => ({
+      ...member,
+      status: member.status === "pending" &&
+        new Date(member.invitation_expires_at).getTime() <= Date.now()
+        ? "expired"
+        : member.status,
+    }));
+    return res.status(200).json({ data: membersWithInvitationState });
   } catch (error) {
     console.error("List organization members failed:", error.message);
     return res.status(500).json({ message: "Unable to load organization members right now." });
   }
 };
 
-export const addOrganizationMember = async (req, res) => {
+export const createOrganizationInvitation = async (req, res) => {
   const organizationId = parseId(req.params.organizationId);
   if (!organizationId) return res.status(400).json({ message: "Invalid organization id." });
 
-  const email = typeof req.body.email === "string" ? req.body.email.trim().toLowerCase() : "";
-  const role = req.body.role === undefined ? "member" : req.body.role;
+  const email = typeof req.body?.email === "string" ? req.body.email.trim().toLowerCase() : "";
+  const role = req.body?.role === undefined ? "member" : req.body.role;
   if (!email || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return res.status(400).json({ message: "Enter a valid email address." });
   }
@@ -118,25 +148,196 @@ export const addOrganizationMember = async (req, res) => {
       return res.status(403).json({ message: "Only the organization owner can add an admin." });
     }
 
-    const [users] = await pool.query(
-      "SELECT id, email_verified FROM `user` WHERE email = ? LIMIT 1",
-      [email],
+    const [organizations] = await pool.query(
+      "SELECT name FROM organization WHERE id = ? LIMIT 1",
+      [organizationId],
     );
-    if (!users.length || !users[0].email_verified) {
-      return res.status(404).json({ message: "This person needs a verified account before you can add them." });
+    if (!organizations.length) return res.status(404).json({ message: "Organization not found." });
+
+    const [existingRows] = await pool.query(
+      `SELECT id, status, invitation_expires_at
+       FROM organization_member
+       WHERE organization_id = ? AND invite_email = ?
+       LIMIT 1`,
+      [organizationId, email],
+    );
+    const existing = existingRows[0];
+    if (existing?.status === "active") {
+      return res.status(409).json({ message: "This person is already a member of the organization." });
+    }
+    const rawToken = generateVerificationToken();
+    const tokenHash = hashVerificationToken(rawToken);
+    const expiresAt = new Date(Date.now() + INVITATION_TTL_MS);
+    let invitationId;
+
+    if (existing) {
+      await pool.query(
+        `UPDATE organization_member
+         SET role = ?, status = 'pending', added_by_user_id = ?,
+             invitation_token_hash = ?, invitation_expires_at = ?, accepted_at = NULL,
+             user_id = NULL
+         WHERE id = ?`,
+        [role, req.loggedInUser.id, tokenHash, expiresAt, existing.id],
+      );
+      invitationId = existing.id;
+    } else {
+      const [result] = await pool.query(
+        `INSERT INTO organization_member
+           (organization_id, user_id, invite_email, role, status, added_by_user_id,
+            invitation_token_hash, invitation_expires_at)
+         VALUES (?, NULL, ?, ?, 'pending', ?, ?, ?)`,
+        [organizationId, email, role, req.loggedInUser.id, tokenHash, expiresAt],
+      );
+      invitationId = result.insertId;
     }
 
-    await pool.query(
-      `INSERT INTO organization_member (organization_id, user_id, role, added_by_user_id)
-       VALUES (?, ?, ?, ?)`,
-      [organizationId, users[0].id, role, req.loggedInUser.id],
-    );
-    return res.status(201).json({ message: "Member added to the organization." });
+    const invitationUrl = `${APP_URL}/accept-invitation?token=${encodeURIComponent(rawToken)}`;
+    const organizationName = escapeHtml(organizations[0].name);
+    const safeEmail = escapeHtml(email);
+    try {
+      await transporter.sendMail({
+        from: `"Fintech App" <${process.env.EMAIL_USER}>`,
+        to: email,
+        subject: `Invitation to join ${organizations[0].name}`,
+        html: `
+          <h2>You're invited to join ${organizationName}</h2>
+          <p>${safeEmail} was invited to join <strong>${organizationName}</strong> with the ${role} role.</p>
+          <p><a href="${invitationUrl}">Review and accept invitation</a></p>
+          <p>This invitation expires in 7 days. If you weren't expecting it, you can ignore this email.</p>
+        `,
+      });
+    } catch (emailError) {
+      await pool.query(
+        `UPDATE organization_member
+         SET status = 'revoked', invitation_token_hash = NULL, invitation_expires_at = NULL
+         WHERE id = ? AND invitation_token_hash = ?`,
+        [invitationId, tokenHash],
+      );
+      console.error("Send organization invitation failed:", emailError.message);
+      return res.status(502).json({ message: "The invitation email could not be sent. Please try again." });
+    }
+
+    return res.status(existing ? 200 : 201).json({
+      message: existing ? `Invitation resent to ${email}.` : `Invitation sent to ${email}.`,
+    });
   } catch (error) {
     if (error.code === "ER_DUP_ENTRY") {
-      return res.status(409).json({ message: "This user is already a member of the organization." });
+      return res.status(409).json({ message: "An invitation or membership already exists for this email." });
     }
-    console.error("Add organization member failed:", error.message);
-    return res.status(500).json({ message: "Unable to add this member right now." });
+    console.error("Create organization invitation failed:", error.message);
+    return res.status(500).json({ message: "Unable to send this invitation right now." });
+  }
+};
+
+export const getOrganizationInvitation = async (req, res) => {
+  const { token } = req.params;
+  if (!/^[a-f0-9]{64}$/i.test(token)) {
+    return res.status(404).json({ message: "This invitation is invalid or has expired." });
+  }
+
+  try {
+    const [rows] = await pool.query(
+      `SELECT om.invite_email, om.role, om.invitation_expires_at, o.name AS organization_name
+       FROM organization_member om
+       JOIN organization o ON o.id = om.organization_id
+       WHERE om.invitation_token_hash = ? AND om.status = 'pending'
+       LIMIT 1`,
+      [hashVerificationToken(token)],
+    );
+    const invitation = rows[0];
+    if (!invitation || new Date(invitation.invitation_expires_at).getTime() <= Date.now()) {
+      return res.status(404).json({ message: "This invitation is invalid or has expired." });
+    }
+    return res.status(200).json({
+      data: {
+        email: invitation.invite_email,
+        role: invitation.role,
+        organizationName: invitation.organization_name,
+        expiresAt: invitation.invitation_expires_at,
+      },
+    });
+  } catch (error) {
+    console.error("Read organization invitation failed:", error.message);
+    return res.status(500).json({ message: "Unable to load this invitation right now." });
+  }
+};
+
+export const acceptOrganizationInvitation = async (req, res) => {
+  const { token } = req.params;
+  if (!/^[a-f0-9]{64}$/i.test(token)) {
+    return res.status(404).json({ message: "This invitation is invalid or has expired." });
+  }
+
+  const connection = await pool.getConnection();
+  let transactionStarted = false;
+  try {
+    await connection.beginTransaction();
+    transactionStarted = true;
+
+    const [userRows] = await connection.query(
+      "SELECT id, email, email_verified FROM `user` WHERE id = ? LIMIT 1",
+      [req.loggedInUser.id],
+    );
+    const user = userRows[0];
+    if (!user || !user.email_verified) {
+      await connection.rollback();
+      transactionStarted = false;
+      return res.status(403).json({ message: "Verify your email before accepting an organization invitation." });
+    }
+
+    const [rows] = await connection.query(
+      `SELECT om.id, om.organization_id, om.invite_email, om.role,
+              om.status, om.invitation_expires_at, o.name AS organization_name
+       FROM organization_member om
+       JOIN organization o ON o.id = om.organization_id
+       WHERE om.invitation_token_hash = ?
+       LIMIT 1 FOR UPDATE`,
+      [hashVerificationToken(token)],
+    );
+    const invitation = rows[0];
+    if (
+      !invitation ||
+      invitation.status !== "pending" ||
+      new Date(invitation.invitation_expires_at).getTime() <= Date.now()
+    ) {
+      await connection.rollback();
+      transactionStarted = false;
+      return res.status(404).json({ message: "This invitation is invalid or has expired." });
+    }
+
+    if (user.email.toLowerCase() !== invitation.invite_email.toLowerCase()) {
+      await connection.rollback();
+      transactionStarted = false;
+      return res.status(403).json({ message: `Sign in with ${invitation.invite_email} to accept this invitation.` });
+    }
+
+    await connection.query(
+      `UPDATE organization_member
+       SET user_id = ?, status = 'active', accepted_at = NOW(),
+           invitation_token_hash = NULL, invitation_expires_at = NULL
+       WHERE id = ? AND status = 'pending'`,
+      [user.id, invitation.id],
+    );
+    await connection.commit();
+    transactionStarted = false;
+    return res.status(200).json({
+      message: `You joined ${invitation.organization_name}.`,
+      data: { organizationId: invitation.organization_id, role: invitation.role },
+    });
+  } catch (error) {
+    if (transactionStarted) {
+      try {
+        await connection.rollback();
+      } catch {
+        console.error("Could not roll back invitation acceptance");
+      }
+    }
+    if (error.code === "ER_DUP_ENTRY") {
+      return res.status(409).json({ message: "You are already a member of this organization." });
+    }
+    console.error("Accept organization invitation failed:", error.message);
+    return res.status(500).json({ message: "Unable to accept this invitation right now." });
+  } finally {
+    connection.release();
   }
 };
