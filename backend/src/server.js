@@ -5,6 +5,7 @@ import cookieParser from "cookie-parser";
 import profileRouter from "./routes/profileRouter.js";
 import cors from "cors"
 import passwordRouter from "./routes/passwordRouter.js";
+import organizationRouter from "./routes/organizationRouter.js";
 
 dotenv.config();
 
@@ -22,6 +23,7 @@ app.use(cookieParser());
 app.use("/auth",authRouter);
 app.use("/auth",profileRouter);
 app.use("/auth",passwordRouter);
+app.use("/organizations", organizationRouter);
 
 
 app.get("/",(req,res)=>{
