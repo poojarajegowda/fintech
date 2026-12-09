@@ -1,1 +1,14 @@
 @import "tailwindcss";
+
+@keyframes invite-member-slide-in {
+  from { transform: translateX(100%); }
+  to { transform: translateX(0); }
+}
+
+.invite-member-drawer {
+  animation: invite-member-slide-in 220ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .invite-member-drawer { animation: none; }
+}
