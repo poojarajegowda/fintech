@@ -100,7 +100,9 @@ export const listOrganizationMembers = async (req, res) => {
     if (!membership) return res.status(403).json({ message: "You are not a member of this organization." });
 
     const [members] = await pool.query(
-      `SELECT om.id AS membership_id, u.id, u.first_name, u.last_name,
+      `SELECT om.id AS membership_id, u.id,
+              COALESCE(u.first_name, om.invite_first_name) AS first_name,
+              COALESCE(u.last_name, om.invite_last_name) AS last_name,
               COALESCE(u.email, om.invite_email) AS email,
               om.role, om.status, om.created_at AS joined_at,
               om.invitation_expires_at
@@ -136,8 +138,16 @@ export const createOrganizationInvitation = async (req, res) => {
   const organizationId = parseId(req.params.organizationId);
   if (!organizationId) return res.status(400).json({ message: "Invalid organization id." });
 
+  const firstName = typeof req.body?.first_name === "string" ? req.body.first_name.trim() : "";
+  const lastName = typeof req.body?.last_name === "string" ? req.body.last_name.trim() : "";
   const email = typeof req.body?.email === "string" ? req.body.email.trim().toLowerCase() : "";
   const role = req.body?.role === undefined ? "member" : req.body.role;
+  if (!firstName || firstName.length > 100) {
+    return res.status(400).json({ message: "First name is required and must be at most 100 characters." });
+  }
+  if (!lastName || lastName.length > 100) {
+    return res.status(400).json({ message: "Last name is required and must be at most 100 characters." });
+  }
   if (!email || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return res.status(400).json({ message: "Enter a valid email address." });
   }
@@ -179,26 +189,30 @@ export const createOrganizationInvitation = async (req, res) => {
     if (existing) {
       await pool.query(
         `UPDATE organization_member
-         SET role = ?, status = 'pending', added_by_user_id = ?,
+         SET invite_first_name = ?, invite_last_name = ?,
+             role = ?, status = 'pending', added_by_user_id = ?,
              invitation_token_hash = ?, invitation_expires_at = ?, accepted_at = NULL,
              user_id = NULL
          WHERE id = ?`,
-        [role, req.loggedInUser.id, tokenHash, expiresAt, existing.id],
+        [firstName, lastName, role, req.loggedInUser.id, tokenHash, expiresAt, existing.id],
       );
       invitationId = existing.id;
     } else {
       const [result] = await pool.query(
         `INSERT INTO organization_member
-           (organization_id, user_id, invite_email, role, status, added_by_user_id,
+           (organization_id, user_id, invite_email, invite_first_name, invite_last_name,
+            role, status, added_by_user_id,
             invitation_token_hash, invitation_expires_at)
-         VALUES (?, NULL, ?, ?, 'pending', ?, ?, ?)`,
-        [organizationId, email, role, req.loggedInUser.id, tokenHash, expiresAt],
+         VALUES (?, NULL, ?, ?, ?, ?, 'pending', ?, ?, ?)`,
+        [organizationId, email, firstName, lastName, role, req.loggedInUser.id, tokenHash, expiresAt],
       );
       invitationId = result.insertId;
     }
 
     const invitationUrl = `${APP_URL}/accept-invitation?token=${encodeURIComponent(rawToken)}`;
     const organizationName = escapeHtml(organizations[0].name);
+    const safeFirstName = escapeHtml(firstName);
+    const safeLastName = escapeHtml(lastName);
     const safeEmail = escapeHtml(email);
     try {
       await transporter.sendMail({
@@ -207,7 +221,8 @@ export const createOrganizationInvitation = async (req, res) => {
         subject: `Invitation to join ${organizations[0].name}`,
         html: `
           <h2>You're invited to join ${organizationName}</h2>
-          <p>${safeEmail} was invited to join <strong>${organizationName}</strong> with the ${role} role.</p>
+          <p>Hello ${safeFirstName} ${safeLastName},</p>
+          <p>You were invited to join <strong>${organizationName}</strong> as a ${role}. The invitation is addressed to ${safeEmail}.</p>
           <p><a href="${invitationUrl}">Review and accept invitation</a></p>
           <p>This invitation expires in 7 days. If you weren't expecting it, you can ignore this email.</p>
         `,
