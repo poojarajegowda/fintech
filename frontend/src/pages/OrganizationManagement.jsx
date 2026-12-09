@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, NavLink, useNavigate } from "react-router-dom";
 import axiosInstance from "../api/axiosInstance.js";
+import OrganizationDashboard from "./OrganizationDashboard.jsx";
 
 const inputClass = "mt-2 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10";
 
@@ -46,6 +47,8 @@ const OrganizationManagement = () => {
   const [organizations, setOrganizations] = useState([]);
   const [selectedOrganizationId, setSelectedOrganizationId] = useState("");
   const [organizationName, setOrganizationName] = useState("");
+  const [dashboardSearch, setDashboardSearch] = useState("");
+  const [dashboardTab, setDashboardTab] = useState("members");
   const [user, setUser] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isCreating, setIsCreating] = useState(false);
@@ -154,19 +157,21 @@ const OrganizationManagement = () => {
         </div>
       </aside>
 
-      <main className="relative min-w-0 flex-1 overflow-hidden">
+      <main className="relative min-h-screen min-w-0 flex-1 overflow-y-auto">
         <div aria-hidden="true" className="pointer-events-none absolute -right-20 top-24 h-64 w-64 rounded-full bg-white/80 blur-2xl" />
         <div aria-hidden="true" className="pointer-events-none absolute -bottom-28 left-1/4 h-72 w-72 rounded-full bg-[#e6e9ff] blur-2xl" />
 
-        <header className="relative flex h-[76px] items-center justify-between border-b border-indigo-100/70 px-5 sm:px-8 lg:px-10">
+        <header className="relative flex h-[76px] items-center justify-between gap-4 border-b border-indigo-100/70 px-5 sm:px-8 lg:px-10">
           <div>
             <p className="text-xs font-medium text-slate-400">Firm workspace</p>
-            <p className="mt-1 text-sm font-semibold text-slate-700">Organization setup</p>
+            <p className="mt-1 text-sm font-semibold text-slate-700">{organizations.length ? "Organization dashboard" : "Organization setup"}</p>
           </div>
+          {organizations.length > 0 && <label className="relative hidden min-w-0 max-w-sm flex-1 md:block"><span className="sr-only">Search organization members</span><Icon className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 4 4" /></Icon><input type="search" value={dashboardSearch} onChange={(event) => setDashboardSearch(event.target.value)} placeholder="Search..." className="w-full rounded-lg border border-slate-200 bg-white py-2 pl-9 pr-3 text-sm outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10" /></label>}
           <div className="flex items-center gap-3">
+            {organizations.length > 0 && <button type="button" onClick={() => setDashboardTab("invitations")} aria-label="View invitations" className="relative rounded-lg p-2 text-slate-500 hover:bg-white hover:text-indigo-600"><Icon><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" /></Icon></button>}
             <span className="hidden text-right sm:block">
               <span className="block text-sm font-semibold text-slate-700">{user?.full_name || user?.first_name || "Your account"}</span>
-              <span className="block text-xs text-slate-400">Firm owner</span>
+              <span className="block text-xs capitalize text-slate-400">{selectedOrganization?.role || "Firm owner"}</span>
             </span>
             <span className="flex h-10 w-10 items-center justify-center rounded-full bg-indigo-100 text-sm font-bold text-indigo-700" aria-hidden="true">
               {(user?.first_name || "U").slice(0, 1).toUpperCase()}
@@ -174,7 +179,7 @@ const OrganizationManagement = () => {
           </div>
         </header>
 
-        <div className="relative mx-auto flex min-h-[calc(100vh-76px)] max-w-5xl items-center justify-center px-4 py-8 sm:px-8 lg:px-10">
+        <div className={`relative mx-auto min-h-[calc(100vh-76px)] ${organizations.length ? "max-w-[1500px] px-0 py-4" : "flex max-w-5xl items-center justify-center px-4 py-8 sm:px-8 lg:px-10"}`}>
           {error && <p role="alert" className="absolute left-4 right-4 top-4 z-10 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700 sm:left-8 sm:right-8">{error}</p>}
           {notice && <p role="status" className="absolute left-4 right-4 top-4 z-10 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 sm:left-8 sm:right-8">{notice}</p>}
 
@@ -225,40 +230,19 @@ const OrganizationManagement = () => {
                 <Link to="/home" className="block rounded-lg py-1 text-center text-xs font-semibold text-indigo-600 underline-offset-4 hover:underline">Skip for now</Link>
               </form>
             </section>
-          ) : (
-            <section className="w-full max-w-3xl rounded-2xl border border-white bg-white/95 p-6 shadow-xl shadow-indigo-900/5 sm:p-9">
-              <p className="text-xs font-bold uppercase tracking-[0.14em] text-indigo-600">Workspace created</p>
-              <div className="mt-3 flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
-                <div>
-                  {organizations.length > 1 ? (
-                    <label className="block text-sm font-semibold text-slate-700" htmlFor="organization-picker">Select an organization
-                      <select id="organization-picker" value={selectedOrganizationId} onChange={(event) => setSelectedOrganizationId(event.target.value)} className={`${inputClass} max-w-md`}>
-                        {organizations.map((organization) => <option key={organization.id} value={organization.id}>{organization.name}</option>)}
-                      </select>
-                    </label>
-                  ) : (
-                    <h1 className="text-3xl font-semibold tracking-tight text-slate-950">{selectedOrganization?.name}</h1>
-                  )}
-                  <p className="mt-3 text-sm text-slate-500">Your firm workspace is ready. You are listed as the organization owner.</p>
-                </div>
-                <span className="inline-flex w-fit rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-semibold capitalize text-emerald-700">{selectedOrganization?.role || "owner"}</span>
-              </div>
-
-              <div className="mt-8 grid gap-4 sm:grid-cols-2">
-                <div className="rounded-xl border border-slate-200 p-5">
-                  <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600"><Icon><circle cx="9" cy="8" r="3" /><path d="M3.5 20a5.5 5.5 0 0 1 11 0M16 11a3 3 0 1 0-1.3-5.7M17 15a5 5 0 0 1 3.5 4.8" /></Icon></span>
-                  <h2 className="mt-4 font-semibold text-slate-900">Build your team</h2>
-                  <p className="mt-1 text-sm leading-6 text-slate-500">Invite colleagues and set up roles when you’re ready.</p>
-                </div>
-                <div className="rounded-xl border border-slate-200 p-5">
-                  <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600"><Icon><path d="M3 20h18M5 17l4-5 3 3 6-8" /><path d="M15 7h3v3" /></Icon></span>
-                  <h2 className="mt-4 font-semibold text-slate-900">Your firm workspace</h2>
-                  <p className="mt-1 text-sm leading-6 text-slate-500">Your organization is connected to your account.</p>
-                </div>
-              </div>
-              <Link to="/home" className="mt-7 inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-indigo-700">Go to dashboard <span aria-hidden="true">→</span></Link>
-            </section>
-          )}
+          ) : selectedOrganization ? (
+            <OrganizationDashboard
+              key={selectedOrganization.id}
+              organization={selectedOrganization}
+              organizations={organizations}
+              onSelectOrganization={setSelectedOrganizationId}
+              selectedTab={dashboardTab}
+              onSelectTab={setDashboardTab}
+              search={dashboardSearch}
+              onSearchChange={setDashboardSearch}
+              user={user}
+            />
+          ) : null}
         </div>
       </main>
     </div>
