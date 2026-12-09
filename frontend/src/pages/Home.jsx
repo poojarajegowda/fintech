@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import {  useNavigate } from "react-router-dom";
 import axiosInstance from "../api/AxiosInstance.js";
 
 
@@ -75,9 +75,7 @@ const Home = () => {
             Welcome {user?.first_name || "there"}
           </h1>
           {logoutError && <p role="alert" className="mt-5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{logoutError}</p>}
-          <Link to="/organizations" className="mt-6 inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-indigo-600/20 transition hover:bg-indigo-700">
-            Manage organizations <span aria-hidden="true">→</span>
-          </Link>
+          
         </section>
       </div>
     </main>
