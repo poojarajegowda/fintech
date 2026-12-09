@@ -92,6 +92,7 @@ const OrganizationManagement = () => {
   };
 
   const selectedOrganization = organizations.find((org) => String(org.id) === selectedOrganizationId);
+  const showCreateOrganizationForm = !isLoading && organizations.length === 0;
 
   return (
     <main className="min-h-screen bg-slate-50 px-4 py-8 text-slate-900 sm:px-6 lg:px-8">
@@ -103,34 +104,44 @@ const OrganizationManagement = () => {
         <header className="mb-8 mt-7">
           <p className="text-xs font-semibold uppercase tracking-[0.16em] text-indigo-600">Workspace setup</p>
           <h1 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">Organizations</h1>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">Create your firm workspace and invite people by email. They become members only after accepting the invitation.</p>
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">
+            {organizations.length
+              ? "Manage your firm workspace, members, and invitations."
+              : "Set up your firm workspace, then invite people by email."}
+          </p>
         </header>
 
         {error && <p role="alert" className="mb-5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</p>}
         {notice && <p role="status" className="mb-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{notice}</p>}
 
-        <div className="grid gap-6 lg:grid-cols-[0.85fr_1.15fr]">
-          <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-            <h2 className="text-lg font-semibold tracking-tight">Create an organization</h2>
-            <p className="mt-1 text-sm leading-6 text-slate-500">You’ll become the owner and can manage its members.</p>
-            <form onSubmit={handleCreateOrganization} className="mt-5 space-y-4">
-              <div>
-                <label htmlFor="organization-name" className="text-sm font-medium text-slate-700">Organization name</label>
-                <input id="organization-name" name="organizationName" required maxLength={150} value={organizationName} onChange={(event) => setOrganizationName(event.target.value)} placeholder="e.g. Sharma & Associates" className={fieldClass} />
-              </div>
-              <button type="submit" disabled={isCreating} className="w-full rounded-xl bg-indigo-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:cursor-wait disabled:opacity-60">
-                {isCreating ? "Creating…" : "Create organization"}
-              </button>
-            </form>
-          </section>
+        <div className={`grid gap-6 ${showCreateOrganizationForm ? "lg:grid-cols-[0.85fr_1.15fr]" : "grid-cols-1"}`}>
+          {showCreateOrganizationForm && (
+            <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+              <h2 className="text-lg font-semibold tracking-tight">Create an organization</h2>
+              <p className="mt-1 text-sm leading-6 text-slate-500">You’ll become the owner and can manage its members.</p>
+              <form onSubmit={handleCreateOrganization} className="mt-5 space-y-4">
+                <div>
+                  <label htmlFor="organization-name" className="text-sm font-medium text-slate-700">Organization name</label>
+                  <input id="organization-name" name="organizationName" required maxLength={150} value={organizationName} onChange={(event) => setOrganizationName(event.target.value)} placeholder="e.g. Sharma & Associates" className={fieldClass} />
+                </div>
+                <button type="submit" disabled={isCreating} className="w-full rounded-xl bg-indigo-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:cursor-wait disabled:opacity-60">
+                  {isCreating ? "Creating…" : "Create organization"}
+                </button>
+              </form>
+            </section>
+          )}
 
           <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
-                <h2 className="text-lg font-semibold tracking-tight">Organization members</h2>
-                <p className="mt-1 text-sm leading-6 text-slate-500">Invite someone using their email address.</p>
+                <h2 className="text-lg font-semibold tracking-tight">
+                  {organizations.length ? "Organization details and members" : "Organization members"}
+                </h2>
+                <p className="mt-1 text-sm leading-6 text-slate-500">
+                  {organizations.length ? "Manage this organization and invite people by email." : "Create an organization before adding members."}
+                </p>
               </div>
-              {organizations.length > 0 && (
+              {organizations.length > 1 && (
                 <select aria-label="Select organization" value={selectedOrganizationId} onChange={(event) => { setError(""); setMembers([]); setSelectedOrganizationId(event.target.value); }} className="max-w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700">
                   {organizations.map((organization) => <option key={organization.id} value={organization.id}>{organization.name}</option>)}
                 </select>
@@ -144,8 +155,11 @@ const OrganizationManagement = () => {
             ) : (
               <>
                 <div className="mt-5 rounded-xl bg-indigo-50 px-4 py-3">
-                  <p className="text-xs font-medium text-indigo-700">Selected organization</p>
-                  <p className="mt-1 font-semibold text-indigo-950">{selectedOrganization?.name}</p>
+                  <p className="text-xs font-medium text-indigo-700">Organization</p>
+                  <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
+                    <p className="font-semibold text-indigo-950">{selectedOrganization?.name}</p>
+                    <span className="rounded-full bg-white/80 px-2.5 py-1 text-xs font-semibold capitalize text-indigo-700">{selectedOrganization?.role}</span>
+                  </div>
                 </div>
 
                 <form onSubmit={handleSendInvitation} className="mt-5 grid gap-3 sm:grid-cols-[1fr_130px_auto] sm:items-end">
