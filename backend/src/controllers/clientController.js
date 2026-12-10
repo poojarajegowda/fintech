@@ -104,7 +104,8 @@ export const listClients = async (req, res) => {
     const [clients] = await pool.query(
       `SELECT c.id, c.client_type, c.client_name, c.email, c.phone,
               CASE WHEN c.pan_last_four IS NULL THEN NULL ELSE CONCAT('XXXXXX', c.pan_last_four) END AS pan_masked,
-              0 AS case_count, c.status, c.created_at, c.updated_at, c.created_by_user_id,
+              (SELECT COUNT(*) FROM cases cs WHERE cs.organization_id = c.organization_id AND cs.client_id = c.id AND cs.status <> 'ARCHIVED') AS case_count,
+              c.status, c.created_at, c.updated_at, c.created_by_user_id,
               u.first_name AS created_by_first_name, u.last_name AS created_by_last_name
        FROM clients c
        JOIN \`user\` u ON u.id = c.created_by_user_id

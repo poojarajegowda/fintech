@@ -93,7 +93,11 @@ const ClientManagement = () => {
         )}
 
         <nav aria-label="Main navigation" className="space-y-1.5">
-          {navigation.map((item) => item.active ? (
+          {navigation.map((item) => item.label === "Cases" ? (
+            <Link key={item.label} to={organizationId ? `/cases?organization=${organizationId}` : "/cases"} className="flex items-center justify-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-slate-300 transition hover:bg-white/10 hover:text-white sm:justify-start">
+              {item.icon}<span className="hidden sm:inline">{item.label}</span>
+            </Link>
+          ) : item.active ? (
             <NavLink key={item.label} to={workspaceUrl(organizationId)} className="flex items-center justify-center gap-3 rounded-xl bg-indigo-500 px-3 py-3 text-sm font-semibold text-white shadow-lg shadow-indigo-950/20 sm:justify-start">
               {item.icon}<span className="hidden sm:inline">{item.label}</span>
             </NavLink>
