@@ -35,6 +35,7 @@ function App() {
         <Route path="/cases" element={<CaseManagement />}>
           <Route index element={<CaseList />} />
           <Route path="new" element={<CaseForm />} />
+          <Route path="my" element={<CaseList mine />} />
           <Route path=":caseId" element={<CaseDetails />} />
           <Route path=":caseId/edit" element={<CaseForm />} />
         </Route>
