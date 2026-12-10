@@ -10,6 +10,10 @@ import ClientManagement from './pages/ClientManagement.jsx'
 import ClientList from './pages/ClientList.jsx'
 import ClientForm from './pages/ClientForm.jsx'
 import ClientDetails from './pages/ClientDetails.jsx'
+import CaseManagement from './pages/CaseManagement.jsx'
+import CaseList from './pages/CaseList.jsx'
+import CaseForm from './pages/CaseForm.jsx'
+import CaseDetails from './pages/CaseDetails.jsx'
 
 
 function App() {
@@ -27,6 +31,12 @@ function App() {
           <Route path="new" element={<ClientForm />} />
           <Route path=":clientId" element={<ClientDetails />} />
           <Route path=":clientId/edit" element={<ClientForm />} />
+        </Route>
+        <Route path="/cases" element={<CaseManagement />}>
+          <Route index element={<CaseList />} />
+          <Route path="new" element={<CaseForm />} />
+          <Route path=":caseId" element={<CaseDetails />} />
+          <Route path=":caseId/edit" element={<CaseForm />} />
         </Route>
         <Route path="/accept-invitation" element={<AcceptInvitation />} />
         <Route path="/reset-password" element={<ResetPassword />} />

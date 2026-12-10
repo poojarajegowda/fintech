@@ -1,0 +1,66 @@
+import { useEffect, useState } from "react";
+import { Link, useLocation, useOutletContext, useParams } from "react-router-dom";
+import axiosInstance from "../api/axiosInstance.js";
+import { caseRequestConfig, formatCaseDate, formatCaseStatus } from "../utils/caseManagement.js";
+
+const box = "rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6";
+const tabs = ["Overview", "Case History", "Hearings", "Tasks", "Documents", "Team", "Activity"];
+const tabDescription = {
+  Hearings: "Hearing scheduling and next hearing dates will appear here when the hearings module is available.",
+  Tasks: "Tasks and deadlines linked to this case will appear here.",
+  Documents: "Documents linked to this case will appear here.",
+  Team: "The assigned employee is shown in the case overview. Additional case team assignments can be added later.",
+};
+const statusClass = { ACTIVE: "bg-emerald-50 text-emerald-700", ON_HOLD: "bg-amber-50 text-amber-700", CLOSED: "bg-slate-100 text-slate-600", ARCHIVED: "bg-slate-100 text-slate-500" };
+
+export default function CaseDetails() {
+  const { organizationId, workspaceUrl } = useOutletContext();
+  const { caseId } = useParams();
+  const location = useLocation();
+  const [item, setItem] = useState(null);
+  const [tab, setTab] = useState("Overview");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState(location.state?.notice || "");
+
+  const loadCase = async () => {
+    try {
+      const { data } = await axiosInstance.get(`/cases/${encodeURIComponent(caseId)}`, caseRequestConfig(organizationId));
+      setItem(data.data);
+    } catch (requestError) { setError(requestError.response?.data?.message || "Could not load this case."); }
+  };
+  useEffect(() => {
+    let active = true;
+    axiosInstance.get(`/cases/${encodeURIComponent(caseId)}`, caseRequestConfig(organizationId))
+      .then(({ data }) => { if (active) setItem(data.data); })
+      .catch((requestError) => { if (active) setError(requestError.response?.data?.message || "Could not load this case."); });
+    return () => { active = false; };
+  }, [caseId, organizationId]);
+
+  const updateState = async (action, payload = {}) => {
+    setBusy(true); setError(""); setNotice("");
+    try {
+      await axiosInstance.patch(`/cases/${encodeURIComponent(caseId)}${action}`, payload, caseRequestConfig(organizationId));
+      setNotice(action === "/archive" ? "Case archived. Its history has been preserved." : action === "/restore" ? "Case restored." : "Case status updated.");
+      await loadCase();
+    } catch (requestError) { setError(requestError.response?.data?.message || "Could not update this case."); }
+    finally { setBusy(false); }
+  };
+
+  if (!item && !error) return <div role="status" className="rounded-2xl bg-white p-8 text-center text-sm text-slate-500">Loading case…</div>;
+  if (!item) return <section className={box}><p role="alert" className="text-sm text-rose-700">{error}</p><Link to={workspaceUrl(organizationId)} className="mt-4 inline-flex text-sm font-semibold text-indigo-700">Back to cases</Link></section>;
+  const editUrl = workspaceUrl(organizationId, `/${item.id}/edit`);
+  const accent = (name) => <p className="text-xs font-semibold uppercase tracking-[0.12em] text-slate-400">{name}</p>;
+  const value = (text) => <p className="mt-1.5 text-sm font-medium text-slate-800">{text || "—"}</p>;
+  const stageActivity = item.activity.filter((event) => event.action === "STAGE_CHANGED");
+  return <section>
+    <Link to={workspaceUrl(organizationId)} className="inline-flex items-center gap-2 text-sm font-medium text-slate-500 hover:text-indigo-700"><span aria-hidden="true">←</span> All cases</Link>
+    <div className="mt-4 flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between"><div><p className="text-xs font-semibold uppercase tracking-[0.16em] text-indigo-600">{item.case_id} · {item.case_type}</p><h1 className="mt-2 text-3xl font-semibold tracking-tight text-slate-950">{item.case_title}</h1><p className="mt-2 text-sm text-slate-500">{item.case_number} <span className="mx-1 text-slate-300">·</span> {item.client?.name || item.client_name}</p></div><div className="flex flex-wrap gap-2">{item.can_manage && item.status !== "ARCHIVED" && <Link to={editUrl} className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">Edit case</Link>}{item.can_manage && (item.status === "ACTIVE" || item.status === "ON_HOLD") && <button disabled={busy} onClick={() => updateState("/status", { status: item.status === "ACTIVE" ? "ON_HOLD" : "ACTIVE" })} className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 disabled:opacity-50">{item.status === "ACTIVE" ? "Put on hold" : "Resume case"}</button>}{item.can_manage && item.status !== "CLOSED" && item.status !== "ARCHIVED" && <button disabled={busy} onClick={() => updateState("/status", { status: "CLOSED" })} className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 disabled:opacity-50">Close case</button>}{item.can_manage && item.status !== "ARCHIVED" && <button disabled={busy} onClick={() => updateState("/archive")} className="rounded-xl border border-rose-200 bg-white px-4 py-2.5 text-sm font-semibold text-rose-700 disabled:opacity-50">Archive</button>}{item.can_manage && item.status === "ARCHIVED" && <button disabled={busy} onClick={() => updateState("/status", { status: "ACTIVE" })} className="rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50">Restore case</button>}</div></div>
+    {error && <p role="alert" className="mt-4 rounded-xl bg-rose-50 p-4 text-sm text-rose-700">{error}</p>}{notice && <p role="status" className="mt-4 rounded-xl bg-emerald-50 p-4 text-sm text-emerald-700">{notice}</p>}
+    <div className="mt-6 border-b border-slate-200"><div role="tablist" aria-label="Case details" className="flex gap-1 overflow-x-auto">{tabs.map((name) => <button key={name} type="button" role="tab" aria-selected={tab === name} onClick={() => setTab(name)} className={`whitespace-nowrap border-b-2 px-3 py-3 text-sm font-semibold ${tab === name ? "border-indigo-600 text-indigo-700" : "border-transparent text-slate-500 hover:text-slate-800"}`}>{name}</button>)}</div></div>
+    {tab === "Overview" && <div className="mt-5 grid gap-5 lg:grid-cols-[1.5fr_1fr]"><div className="space-y-5"><article className={box}><h2 className="text-base font-semibold text-slate-900">Case overview</h2><div className="mt-5 grid gap-5 sm:grid-cols-2"><div>{accent("Current stage")}{value(item.current_stage)}</div><div>{accent("Status")}<span className={`mt-1.5 inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${statusClass[item.status]}`}>{formatCaseStatus(item.status)}</span></div><div>{accent("Priority")}{value(item.priority?.toLowerCase())}</div><div>{accent("Assessment year")}{value(item.assessment_year)}</div><div>{accent("Case type")}{value(item.case_type)}</div><div>{accent("Next hearing")}{value(formatCaseDate(item.next_hearing_date))}</div><div>{accent("Authority / forum")}{value(item.authority)}</div><div>{accent("Authority reference")}{value(item.authority_reference)}</div></div>{item.description && <div className="mt-5 border-t border-slate-100 pt-4">{accent("Matter description")}<p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-600">{item.description}</p></div>}</article><article className={box}><h2 className="text-base font-semibold">Client details</h2><Link to={`/clients/${item.client?.id}?organization=${encodeURIComponent(organizationId)}`} className="mt-4 inline-flex font-semibold text-indigo-700 hover:text-indigo-900">{item.client?.name || item.client_name}</Link><div className="mt-3 grid gap-4 sm:grid-cols-2"><div>{accent("Email")}{value(item.client?.email)}</div><div>{accent("Phone")}{value(item.client?.phone)}</div></div></article></div><div className="space-y-5"><article className={box}><h2 className="text-base font-semibold">Assignment</h2><div className="mt-4">{accent("Responsible employee")}{value(item.assigned_employee)}</div><div className="mt-4">{accent("Created by")}{value(item.created_by)}</div></article><article className={box}><h2 className="text-base font-semibold">Record</h2><div className="mt-4">{accent("Created")}{value(formatCaseDate(item.created_at))}</div><div className="mt-4">{accent("Last updated")}{value(formatCaseDate(item.updated_at))}</div></article></div></div>}
+    {tab === "Case History" && <article className={`${box} mt-5`}><h2 className="text-base font-semibold">Stage history</h2><p className="mt-1 text-sm text-slate-500">Each stage change is retained in the case activity timeline.</p>{stageActivity.length ? <ol className="mt-5 space-y-4">{stageActivity.map((event) => <li key={event.id} className="border-l-2 border-indigo-200 pl-4"><p className="text-sm font-medium text-slate-800">{event.details?.from} <span className="text-slate-400">→</span> {event.details?.to}</p><p className="mt-1 text-xs text-slate-500">{event.actor_name} · {formatCaseDate(event.created_at)}</p></li>)}</ol> : <p className="mt-6 rounded-xl bg-slate-50 p-5 text-sm text-slate-500">No stage changes have been recorded yet.</p>}</article>}
+    {tabDescription[tab] && <article className={`${box} mt-5`}><h2 className="text-base font-semibold">{tab}</h2><p className="mt-3 text-sm leading-6 text-slate-500">{tabDescription[tab]}</p>{tab === "Hearings" && <p className="mt-3 text-sm text-slate-500">No next hearing is scheduled.</p>}</article>}
+    {tab === "Activity" && <article className={`${box} mt-5`}><h2 className="text-base font-semibold">Activity history</h2>{item.activity.length ? <ol className="mt-5 space-y-4">{item.activity.map((event) => <li key={event.id} className="flex gap-3"><span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-indigo-500"/><div><p className="text-sm font-medium text-slate-800">{event.action.replaceAll("_", " ").toLowerCase()}</p><p className="mt-1 text-xs text-slate-500">{event.actor_name} · {formatCaseDate(event.created_at)}</p>{event.details?.from && <p className="mt-1 text-xs text-slate-500">{event.details.from} → {event.details.to}</p>}</div></li>)}</ol> : <p className="mt-5 text-sm text-slate-500">No activity recorded.</p>}</article>}
+  </section>;
+}
