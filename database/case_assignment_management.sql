@@ -45,13 +45,13 @@ CREATE TABLE IF NOT EXISTS case_assignments (
   KEY idx_case_assignments_case_role_active (organization_id, case_id, assignment_role, is_active),
   CONSTRAINT fk_case_assignments_case
     FOREIGN KEY (organization_id, case_id) REFERENCES cases (organization_id, id)
-    ON UPDATE CASCADE ON DELETE RESTRICT,
+    ON UPDATE RESTRICT ON DELETE RESTRICT,
   CONSTRAINT fk_case_assignments_user
     FOREIGN KEY (user_id) REFERENCES `user` (id)
-    ON UPDATE CASCADE ON DELETE RESTRICT,
+    ON UPDATE RESTRICT ON DELETE RESTRICT,
   CONSTRAINT fk_case_assignments_assigned_by
     FOREIGN KEY (assigned_by) REFERENCES `user` (id)
-    ON UPDATE CASCADE ON DELETE RESTRICT
+    ON UPDATE RESTRICT ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS case_assignment_history (
@@ -68,13 +68,13 @@ CREATE TABLE IF NOT EXISTS case_assignment_history (
   KEY idx_case_assignment_history_timeline (organization_id, case_id, changed_at, id),
   CONSTRAINT fk_case_assignment_history_case
     FOREIGN KEY (organization_id, case_id) REFERENCES cases (organization_id, id)
-    ON UPDATE CASCADE ON DELETE RESTRICT,
+    ON UPDATE RESTRICT ON DELETE RESTRICT,
   CONSTRAINT fk_case_assignment_history_user
     FOREIGN KEY (user_id) REFERENCES `user` (id)
-    ON UPDATE CASCADE ON DELETE RESTRICT,
+    ON UPDATE RESTRICT ON DELETE RESTRICT,
   CONSTRAINT fk_case_assignment_history_actor
     FOREIGN KEY (changed_by) REFERENCES `user` (id)
-    ON UPDATE CASCADE ON DELETE RESTRICT
+    ON UPDATE RESTRICT ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Migrate existing primary assignments from cases.assigned_to_user_id.
