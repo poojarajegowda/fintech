@@ -406,9 +406,12 @@ export const getOrganizationInvitation = async (req, res) => {
 
   try {
     const [rows] = await pool.query(
-      `SELECT om.invite_email, om.role, om.invitation_expires_at, o.name AS organization_name
+      `SELECT om.invite_email, om.role, om.invitation_expires_at,
+              o.name AS organization_name,
+              COALESCE(NULLIF(TRIM(CONCAT_WS(' ', inviter.first_name, inviter.last_name)), ''), 'A team member') AS inviter_name
        FROM organization_member om
        JOIN organization o ON o.id = om.organization_id
+       LEFT JOIN \`user\` inviter ON inviter.id = om.added_by_user_id
        WHERE om.invitation_token_hash = ? AND om.status = 'pending'
        LIMIT 1`,
       [hashVerificationToken(token)],
@@ -422,6 +425,7 @@ export const getOrganizationInvitation = async (req, res) => {
         email: invitation.invite_email,
         role: invitation.role,
         organizationName: invitation.organization_name,
+        inviterName: invitation.inviter_name,
         expiresAt: invitation.invitation_expires_at,
       },
     });

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import axiosInstance from "../api/axiosInstance.js";
 import FeedbackToast from "../components/FeedbackToast.jsx";
 
@@ -8,10 +8,13 @@ const inputClassName =
   "mt-2 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-slate-300 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10";
 
 const Signup = () => {
+  const [searchParams] = useSearchParams();
+  const invitationToken = searchParams.get("invitationToken") || "";
+  const invitedEmail = searchParams.get("email") || "";
   const [formData, setFormData] = useState({
     first_name: "",
     last_name: "",
-    email: "",
+    email: invitedEmail,
     password: "",
   });
   const [message, setMessage] = useState("");
@@ -34,8 +37,13 @@ const Signup = () => {
     setIsSubmitting(true);
 
     try {
-      const result = await axiosInstance.post("/auth/signup",formData);
-      setMessage(result.data?.message || "Please check your email to continue.");
+      const result = await axiosInstance.post("/auth/signup", {
+        ...formData,
+        ...(invitationToken ? { invitation_token: invitationToken } : {}),
+      });
+      setMessage(invitationToken
+        ? "Account created. Verify your email, then sign in to accept your invitation."
+        : result.data?.message || "Please check your email to continue.");
     } catch (err) {
       setError(
         err.response?.data?.message ||
@@ -99,8 +107,8 @@ const Signup = () => {
 
                 <div>
                   <label htmlFor="email" className="text-sm font-medium text-slate-700">Email address</label>
-                  <input id="email" type="email" name="email" autoComplete="email" required placeholder="you@gmail.com" value={formData.email} onChange={handleChange} aria-describedby="email-hint" className={inputClassName} />
-                  <p id="email-hint" className="mt-2 text-xs text-slate-500">Use a Gmail address to create your account.</p>
+                  <input id="email" type="email" name="email" autoComplete="email" required readOnly={Boolean(invitationToken)} placeholder="you@gmail.com" value={formData.email} onChange={handleChange} aria-describedby="email-hint" className={`${inputClassName} ${invitationToken ? "cursor-not-allowed bg-slate-50 text-slate-500" : ""}`} />
+                  <p id="email-hint" className="mt-2 text-xs text-slate-500">{invitationToken ? "This invitation is addressed to this email and cannot be changed." : "Use a Gmail address to create your account."}</p>
                 </div>
 
                 <div>
@@ -117,7 +125,7 @@ const Signup = () => {
 
               <p className="mt-7 text-center text-sm text-slate-500">
                 Already have an account?{" "}
-                <Link to="/login" className="font-semibold text-indigo-600 underline-offset-4 hover:underline focus-visible:rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600">Sign in</Link>
+                <Link to={invitationToken ? `/login?email=${encodeURIComponent(invitedEmail)}&returnTo=${encodeURIComponent(`/accept-invitation?token=${invitationToken}`)}` : "/login"} className="font-semibold text-indigo-600 underline-offset-4 hover:underline focus-visible:rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600">Sign in</Link>
               </p>
               <p className="mt-8 text-center text-xs leading-5 text-slate-400">By creating an account, you’ll receive an email with a link to verify your address.</p>
             </div>
