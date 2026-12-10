@@ -4,6 +4,7 @@ import { createInitialCaseAssignments, setPrimaryAssignment, syncSupportingAssig
 
 const canManageAllCases = (role) => role === "owner" || role === "admin";
 const canManageCase = (organization, item) => canManageAllCases(organization.role) ||
+  Boolean(item.is_assigned_member) ||
   String(item.created_by_user_id) === String(organization.userId) ||
   String(item.assigned_to_user_id) === String(organization.userId);
 const parseId = (value) => {
@@ -55,7 +56,7 @@ const verifyClientAndAssignee = async (connection, organizationId, clientId, ass
 
 const listFields = `
   c.id, c.organization_id, c.client_id, c.case_number, c.case_title, c.case_type,
-  c.assessment_year, c.authority, c.authority_reference, c.current_stage,
+  c.assessment_year, c.authority, c.authority_reference, c.current_stage, c.current_stage_id,
   c.assigned_to_user_id, c.priority, c.status, c.created_by_user_id,
   c.created_at, c.updated_at,
   cl.client_name,
@@ -126,11 +127,14 @@ export const listCases = async (req, res) => {
       parameters,
     );
     const [rows] = await pool.query(
-      `SELECT ${listFields} ${caseJoins}
+      `SELECT ${listFields},
+              EXISTS (SELECT 1 FROM case_assignments mine WHERE mine.organization_id = c.organization_id
+                      AND mine.case_id = c.id AND mine.user_id = ? AND mine.is_active = 1) AS is_assigned_member
+       ${caseJoins}
        WHERE ${where}
        ORDER BY FIELD(c.status, 'ACTIVE', 'ON_HOLD', 'CLOSED', 'ARCHIVED'), c.updated_at DESC, c.id DESC
        LIMIT ? OFFSET ?`,
-      [...parameters, limit, offset],
+      [req.clientOrganization.userId, ...parameters, limit, offset],
     );
     const total = Number(countRows[0]?.total || 0);
     return res.status(200).json({
@@ -170,17 +174,38 @@ export const createCase = async (req, res) => {
       transactionStarted = false;
       return res.status(referenceError.status).json({ message: referenceError.message });
     }
+    const [stageRows] = await connection.query(
+      `SELECT id FROM case_stages
+       WHERE organization_id = ? AND case_type = ? AND stage_name = ? AND is_active = 1
+       LIMIT 1 FOR UPDATE`,
+      [organization.id, caseDetails.case_type, caseDetails.current_stage],
+    );
+    if (!stageRows.length) {
+      await connection.rollback();
+      transactionStarted = false;
+      return res.status(400).json({ message: "Select a configured active stage for this case type." });
+    }
     const [result] = await connection.query(
       `INSERT INTO cases
        (organization_id, client_id, case_number, case_title, case_type, assessment_year,
-        authority, authority_reference, current_stage, assigned_to_user_id, priority,
+        authority, authority_reference, current_stage, current_stage_id, assigned_to_user_id, priority,
         description, status, created_by_user_id)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [organization.id, caseDetails.client_id, caseDetails.case_number, caseDetails.case_title,
         caseDetails.case_type, caseDetails.assessment_year, caseDetails.authority,
-        nullable(caseDetails.authority_reference), caseDetails.current_stage,
+        nullable(caseDetails.authority_reference), caseDetails.current_stage, stageRows[0].id,
         caseDetails.assigned_to_user_id, caseDetails.priority, nullable(caseDetails.description),
         caseDetails.status, organization.userId],
+    );
+    await connection.query(
+      `INSERT INTO case_stage_history (organization_id, case_id, old_stage_id, new_stage_id, remarks, changed_by)
+       VALUES (?, ?, NULL, ?, 'Initial stage assigned when the case was created.', ?)`,
+      [organization.id, result.insertId, stageRows[0].id, organization.userId],
+    );
+    await connection.query(
+      `INSERT INTO case_status_history (organization_id, case_id, old_status, new_status, remarks, changed_by)
+       VALUES (?, ?, NULL, ?, 'Initial status assigned when the case was created.', ?)`,
+      [organization.id, result.insertId, caseDetails.status, organization.userId],
     );
     await createInitialCaseAssignments(connection, {
       organizationId: organization.id,
@@ -216,13 +241,15 @@ export const getCase = async (req, res) => {
   try {
     const [rows] = await pool.query(
       `SELECT ${listFields}, c.description,
+              EXISTS (SELECT 1 FROM case_assignments mine WHERE mine.organization_id = c.organization_id
+                      AND mine.case_id = c.id AND mine.user_id = ? AND mine.is_active = 1) AS is_assigned_member,
               cl.email AS client_email, cl.phone AS client_phone,
               creator.first_name AS creator_first_name, creator.last_name AS creator_last_name
        ${caseJoins}
        JOIN \`user\` creator ON creator.id = c.created_by_user_id
        WHERE c.organization_id = ? AND c.id = ?
        LIMIT 1`,
-      [req.clientOrganization.id, caseId],
+      [req.clientOrganization.userId, req.clientOrganization.id, caseId],
     );
     const item = rows[0];
     if (!item) return res.status(404).json({ message: "Case not found." });
@@ -273,9 +300,11 @@ export const updateCase = async (req, res) => {
     await connection.beginTransaction();
     transactionStarted = true;
     const [rows] = await connection.query(
-      `SELECT client_id, created_by_user_id, assigned_to_user_id, current_stage, status
+      `SELECT client_id, created_by_user_id, assigned_to_user_id, current_stage, status,
+              EXISTS (SELECT 1 FROM case_assignments mine WHERE mine.organization_id = cases.organization_id
+                      AND mine.case_id = cases.id AND mine.user_id = ? AND mine.is_active = 1) AS is_assigned_member
        FROM cases WHERE organization_id = ? AND id = ? LIMIT 1 FOR UPDATE`,
-      [organization.id, caseId],
+      [organization.userId, organization.id, caseId],
     );
     const existing = rows[0];
     if (!existing) {
@@ -327,10 +356,10 @@ export const updateCase = async (req, res) => {
     await connection.query(
       `UPDATE cases
        SET case_title = ?, case_type = ?, assessment_year = ?, authority = ?, authority_reference = ?,
-           current_stage = ?, assigned_to_user_id = ?, priority = ?, description = ?, updated_at = CURRENT_TIMESTAMP
+           assigned_to_user_id = ?, priority = ?, description = ?, updated_at = CURRENT_TIMESTAMP
        WHERE organization_id = ? AND id = ?`,
       [updates.case_title, updates.case_type, updates.assessment_year, updates.authority,
-        nullable(updates.authority_reference), updates.current_stage, updates.assigned_to_user_id,
+        nullable(updates.authority_reference), updates.assigned_to_user_id,
         updates.priority, nullable(updates.description), organization.id, caseId],
     );
     await logCaseActivity(connection, {
@@ -340,15 +369,6 @@ export const updateCase = async (req, res) => {
       action: "UPDATED",
       details: { fields: changedFields },
     });
-    if (existing.current_stage !== updates.current_stage) {
-      await logCaseActivity(connection, {
-        organizationId: organization.id,
-        caseId,
-        userId: organization.userId,
-        action: "STAGE_CHANGED",
-        details: { from: existing.current_stage, to: updates.current_stage },
-      });
-    }
     await connection.commit();
     transactionStarted = false;
     return res.status(200).json({ message: "Case details updated." });
@@ -367,16 +387,21 @@ export const updateCaseStatus = async (req, res) => {
   if (!new Set(["ACTIVE", "ON_HOLD", "CLOSED"]).has(status)) {
     return res.status(400).json({ message: "Status must be Active, On hold, or Closed. Use the archive action to archive a case." });
   }
-  return changeCaseStatus(req, res, caseId, status);
+  return changeCaseStatus(req, res, caseId, status, req.body?.remarks, req.body?.changed_at);
 };
 
 export const archiveCase = async (req, res) => {
   const caseId = parseId(req.params.id);
   if (!caseId) return res.status(400).json({ message: "Case id is invalid." });
-  return changeCaseStatus(req, res, caseId, "ARCHIVED");
+  return changeCaseStatus(req, res, caseId, "ARCHIVED", req.body?.remarks, req.body?.changed_at);
 };
 
-const changeCaseStatus = async (req, res, caseId, nextStatus) => {
+const changeCaseStatus = async (req, res, caseId, nextStatus, remarks, changedAt) => {
+  const normalizedRemarks = typeof remarks === "string" ? remarks.trim() : "";
+  if (!normalizedRemarks) return res.status(400).json({ message: "Enter a reason for the status change." });
+  if (normalizedRemarks.length > 2000) return res.status(400).json({ message: "Status remarks must be 2,000 characters or fewer." });
+  const timestamp = parseHistoryTimestamp(changedAt);
+  if (changedAt && !timestamp) return res.status(400).json({ message: "Enter a valid status update date and time." });
   const organization = req.clientOrganization;
   let connection;
   let transactionStarted = false;
@@ -385,9 +410,11 @@ const changeCaseStatus = async (req, res, caseId, nextStatus) => {
     await connection.beginTransaction();
     transactionStarted = true;
     const [rows] = await connection.query(
-      `SELECT created_by_user_id, assigned_to_user_id, status
+      `SELECT created_by_user_id, assigned_to_user_id, status,
+              EXISTS (SELECT 1 FROM case_assignments mine WHERE mine.organization_id = cases.organization_id
+                      AND mine.case_id = cases.id AND mine.user_id = ? AND mine.is_active = 1) AS is_assigned_member
        FROM cases WHERE organization_id = ? AND id = ? LIMIT 1 FOR UPDATE`,
-      [organization.id, caseId],
+      [organization.userId, organization.id, caseId],
     );
     const item = rows[0];
     if (!item) {
@@ -414,6 +441,11 @@ const changeCaseStatus = async (req, res, caseId, nextStatus) => {
       `UPDATE cases SET status = ?, updated_at = CURRENT_TIMESTAMP WHERE organization_id = ? AND id = ?`,
       [nextStatus, organization.id, caseId],
     );
+    await connection.query(
+      `INSERT INTO case_status_history (organization_id, case_id, old_status, new_status, remarks, changed_by, changed_at)
+       VALUES (?, ?, ?, ?, ?, ?, COALESCE(?, CURRENT_TIMESTAMP))`,
+      [organization.id, caseId, item.status, nextStatus, normalizedRemarks || null, organization.userId, timestamp],
+    );
     await logCaseActivity(connection, {
       organizationId: organization.id,
       caseId,
@@ -430,4 +462,120 @@ const changeCaseStatus = async (req, res, caseId, nextStatus) => {
   } finally {
     connection?.release();
   }
+};
+
+const parseHistoryTimestamp = (value) => {
+  if (value == null || value === "") return null;
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}(?::\d{2})?)?$/.test(value)) return false;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return false;
+  return value.replace("T", " ").length === 10 ? `${value} 00:00:00` : `${value.replace("T", " ")}${value.length === 16 ? ":00" : ""}`;
+};
+
+export const updateCaseStage = async (req, res) => {
+  const caseId = parseId(req.params.id);
+  const stageId = parseId(req.body?.stage_id);
+  if (!caseId || !stageId) return res.status(400).json({ message: "Case and stage ids must be valid." });
+  const remarks = typeof req.body?.remarks === "string" ? req.body.remarks.trim() : "";
+  const documentReference = typeof req.body?.supporting_document_reference === "string" ? req.body.supporting_document_reference.trim() : "";
+  if (!remarks) return res.status(400).json({ message: "Enter remarks explaining the stage update." });
+  if (remarks.length > 2000 || documentReference.length > 2048) return res.status(400).json({ message: "Remarks or document reference exceed the allowed length." });
+  const changedAt = parseHistoryTimestamp(req.body?.changed_at);
+  if (req.body?.changed_at && !changedAt) return res.status(400).json({ message: "Enter a valid stage update date and time." });
+  const organization = req.clientOrganization;
+  let connection;
+  let transactionStarted = false;
+  try {
+    connection = await pool.getConnection();
+    await connection.beginTransaction();
+    transactionStarted = true;
+    const [cases] = await connection.query(
+      `SELECT id, case_type, current_stage_id, current_stage, created_by_user_id, assigned_to_user_id, status,
+              EXISTS (SELECT 1 FROM case_assignments mine WHERE mine.organization_id = cases.organization_id
+                      AND mine.case_id = cases.id AND mine.user_id = ? AND mine.is_active = 1) AS is_assigned_member
+       FROM cases WHERE organization_id = ? AND id = ? LIMIT 1 FOR UPDATE`,
+      [organization.userId, organization.id, caseId],
+    );
+    const item = cases[0];
+    if (!item) {
+      await connection.rollback(); transactionStarted = false;
+      return res.status(404).json({ message: "Case not found." });
+    }
+    if (!canManageCase(organization, item)) {
+      await connection.rollback(); transactionStarted = false;
+      return res.status(403).json({ message: "You do not have permission to update this case stage." });
+    }
+    if (item.status === "ARCHIVED") {
+      await connection.rollback(); transactionStarted = false;
+      return res.status(409).json({ message: "Restore this case before changing its stage." });
+    }
+    const [stages] = await connection.query(
+      `SELECT id, stage_name FROM case_stages
+       WHERE id = ? AND organization_id = ? AND case_type = ? AND is_active = 1 LIMIT 1 FOR UPDATE`,
+      [stageId, organization.id, item.case_type],
+    );
+    if (!stages.length) {
+      await connection.rollback(); transactionStarted = false;
+      return res.status(400).json({ message: "Select an active stage configured for this case type." });
+    }
+    if (Number(item.current_stage_id) === stageId) {
+      await connection.rollback(); transactionStarted = false;
+      return res.status(409).json({ message: "This is already the current case stage." });
+    }
+    await connection.query(
+      `UPDATE cases SET current_stage_id = ?, current_stage = ?, updated_at = CURRENT_TIMESTAMP
+       WHERE organization_id = ? AND id = ?`,
+      [stageId, stages[0].stage_name, organization.id, caseId],
+    );
+    await connection.query(
+      `INSERT INTO case_stage_history
+       (organization_id, case_id, old_stage_id, new_stage_id, remarks, supporting_document_reference, changed_by, changed_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, COALESCE(?, CURRENT_TIMESTAMP))`,
+      [organization.id, caseId, item.current_stage_id || null, stageId, remarks || null, documentReference || null, organization.userId, changedAt],
+    );
+    await logCaseActivity(connection, {
+      organizationId: organization.id, caseId, userId: organization.userId, action: "STAGE_CHANGED",
+      details: { from: item.current_stage, to: stages[0].stage_name, remarks: remarks || null },
+    });
+    await connection.commit(); transactionStarted = false;
+    return res.status(200).json({ message: "Case stage updated.", data: { stage_id: stageId, stage_name: stages[0].stage_name } });
+  } catch (error) {
+    if (transactionStarted) await connection.rollback();
+    return respondToDatabaseError(error, res, "Update case stage");
+  } finally { connection?.release(); }
+};
+
+export const getCaseStageHistory = async (req, res) => {
+  const caseId = parseId(req.params.id);
+  if (!caseId) return res.status(400).json({ message: "Case id is invalid." });
+  try {
+    const [rows] = await pool.query(
+      `SELECT h.id, h.old_stage_id, h.new_stage_id, old_stage.stage_name AS old_stage_name,
+              new_stage.stage_name AS new_stage_name, h.remarks, h.supporting_document_reference,
+              h.changed_at, h.changed_by,
+              COALESCE(NULLIF(TRIM(CONCAT_WS(' ', actor.first_name, actor.last_name)), ''), 'Team member') AS changed_by_name
+       FROM case_stage_history h
+       LEFT JOIN case_stages old_stage ON old_stage.id = h.old_stage_id AND old_stage.organization_id = h.organization_id
+       JOIN case_stages new_stage ON new_stage.id = h.new_stage_id AND new_stage.organization_id = h.organization_id
+       LEFT JOIN \`user\` actor ON actor.id = h.changed_by
+       WHERE h.organization_id = ? AND h.case_id = ? ORDER BY h.changed_at DESC, h.id DESC`,
+      [req.clientOrganization.id, caseId],
+    );
+    return res.status(200).json({ data: rows });
+  } catch (error) { return respondToDatabaseError(error, res, "List case stage history"); }
+};
+
+export const getCaseStatusHistory = async (req, res) => {
+  const caseId = parseId(req.params.id);
+  if (!caseId) return res.status(400).json({ message: "Case id is invalid." });
+  try {
+    const [rows] = await pool.query(
+      `SELECT h.id, h.old_status, h.new_status, h.remarks, h.changed_at, h.changed_by,
+              COALESCE(NULLIF(TRIM(CONCAT_WS(' ', actor.first_name, actor.last_name)), ''), 'Team member') AS changed_by_name
+       FROM case_status_history h LEFT JOIN \`user\` actor ON actor.id = h.changed_by
+       WHERE h.organization_id = ? AND h.case_id = ? ORDER BY h.changed_at DESC, h.id DESC`,
+      [req.clientOrganization.id, caseId],
+    );
+    return res.status(200).json({ data: rows });
+  } catch (error) { return respondToDatabaseError(error, res, "List case status history"); }
 };

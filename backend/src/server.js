@@ -8,6 +8,7 @@ import passwordRouter from "./routes/passwordRouter.js";
 import organizationRouter from "./routes/organizationRouter.js";
 import clientRouter from "./routes/clientRouter.js";
 import caseRouter from "./routes/caseRouter.js";
+import caseStageRouter from "./routes/caseStageRouter.js";
 
 
 dotenv.config();
@@ -29,6 +30,7 @@ app.use("/auth",passwordRouter);
 app.use("/organizations", organizationRouter);
 app.use("/clients", clientRouter);
 app.use("/cases", caseRouter);
+app.use("/case-stages", caseStageRouter);
 
 
 

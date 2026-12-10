@@ -6,8 +6,6 @@ import { caseRequestConfig, formatCaseDate, formatCaseStatus } from "../utils/ca
 
 const inputClass = "rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-sm text-slate-700 outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10";
 const badgeClass = { ACTIVE: "bg-emerald-50 text-emerald-700", ON_HOLD: "bg-amber-50 text-amber-700", CLOSED: "bg-slate-100 text-slate-600", ARCHIVED: "bg-slate-100 text-slate-500" };
-const caseTypeOptions = ["Income Tax", "GST", "Corporate Tax", "TDS"].map((label) => ({ value: label, label }));
-const stageOptions = ["Assessment", "Appeal", "Tribunal", "High Court", "Supreme Court"].map((label) => ({ value: label, label }));
 const statusOptions = [{ value: "ALL", label: "All statuses" }, { value: "ACTIVE", label: "Active" }, { value: "ON_HOLD", label: "On hold" }, { value: "CLOSED", label: "Closed" }, { value: "ARCHIVED", label: "Archived" }];
 
 export default function CaseList({ mine = false }) {
@@ -15,7 +13,7 @@ export default function CaseList({ mine = false }) {
   const navigate = useNavigate();
   const [search, setSearch] = useState("");
   const [filters, setFilters] = useState({ client_id: "", case_type: "", stage: "", assigned_to_user_id: "", status: "ALL" });
-  const [options, setOptions] = useState({ clients: [], members: [] });
+  const [options, setOptions] = useState({ clients: [], members: [], stages: [] });
   const [result, setResult] = useState({ key: "", cases: [], pagination: null, error: "" });
   const [offset, setOffset] = useState(0);
   const limit = 20;
@@ -29,9 +27,10 @@ export default function CaseList({ mine = false }) {
     Promise.all([
       axiosInstance.get("/clients", { ...caseRequestConfig(organizationId), params: { status: "ACTIVE", limit: 100 } }),
       axiosInstance.get(`/organizations/${encodeURIComponent(organizationId)}/members`),
-    ]).then(([clients, members]) => {
-      if (active) setOptions({ clients: clients.data.data || [], members: (members.data.data || []).filter((member) => member.status === "active") });
-    }).catch(() => { if (active) setOptions({ clients: [], members: [] }); });
+      axiosInstance.get("/case-stages", caseRequestConfig(organizationId)),
+    ]).then(([clients, members, stages]) => {
+      if (active) setOptions({ clients: clients.data.data || [], members: (members.data.data || []).filter((member) => member.status === "active"), stages: stages.data.data || [] });
+    }).catch(() => { if (active) setOptions({ clients: [], members: [], stages: [] }); });
     return () => { active = false; };
   }, [organizationId]);
 
@@ -50,8 +49,10 @@ export default function CaseList({ mine = false }) {
   }, [organizationId, mine, queryKey, filters, offset, search]);
 
   const createUrl = workspaceUrl(organizationId, "/new");
+  const caseTypeOptions = [...new Set(options.stages.map((stage) => stage.case_type))].map((label) => ({ value: label, label }));
+  const stageOptions = [...new Set(options.stages.map((stage) => stage.stage_name))].map((label) => ({ value: label, label }));
   return <section>
-    <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between"><div><p className="text-xs font-semibold uppercase tracking-[0.16em] text-indigo-600">Matter tracking · {organization?.name}</p><h1 className="mt-2 text-3xl font-semibold tracking-tight text-slate-950">{mine ? "My Cases" : "Cases"}</h1><p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">{mine ? "Cases where you are a primary or supporting team member." : "Manage tax matters, responsibility and case progress across your firm."}</p></div><Link to={createUrl} className="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-indigo-600/20 hover:bg-indigo-700"><span aria-hidden="true">＋</span> Create case</Link></div>
+    <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between"><div><p className="text-xs font-semibold uppercase tracking-[0.16em] text-indigo-600">Matter tracking · {organization?.name}</p><h1 className="mt-2 text-3xl font-semibold tracking-tight text-slate-950">{mine ? "My Cases" : "Cases"}</h1><p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">{mine ? "Cases where you are a primary or supporting team member." : "Manage tax matters, responsibility and case progress across your firm."}</p></div><div className="flex flex-wrap gap-2">{["owner", "admin"].includes(organization?.role) && <Link to={workspaceUrl(organizationId, "/stages")} className="inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-50">Configure stages</Link>}<Link to={createUrl} className="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-indigo-600/20 hover:bg-indigo-700"><span aria-hidden="true">＋</span> Create case</Link></div></div>
     <div className="mt-5 inline-flex rounded-xl border border-slate-200 bg-white p-1 shadow-sm"><button type="button" aria-current={!mine ? "page" : undefined} onClick={() => navigate(workspaceUrl(organizationId))} className={`rounded-lg px-4 py-2 text-sm font-semibold ${!mine ? "bg-indigo-50 text-indigo-700" : "text-slate-500 hover:text-slate-800"}`}>All organization cases</button><button type="button" aria-current={mine ? "page" : undefined} onClick={() => navigate(workspaceUrl(organizationId, "/my"))} className={`rounded-lg px-4 py-2 text-sm font-semibold ${mine ? "bg-indigo-50 text-indigo-700" : "text-slate-500 hover:text-slate-800"}`}>My cases</button></div>
     <div className="mt-7 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">

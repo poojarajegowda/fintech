@@ -6,6 +6,9 @@ import {
   listCases,
   updateCase,
   updateCaseStatus,
+  updateCaseStage,
+  getCaseStageHistory,
+  getCaseStatusHistory,
 } from "../controllers/caseController.js";
 import {
   addCaseAssignments,
@@ -30,6 +33,9 @@ caseRouter.get("/:id/assignment-history", getCaseAssignmentHistory);
 caseRouter.put("/:id/assignments/:assignmentId", updateCaseAssignment);
 caseRouter.delete("/:id/assignments/:assignmentId", deleteCaseAssignment);
 caseRouter.get("/:id", getCase);
+caseRouter.patch("/:id/stage", updateCaseStage);
+caseRouter.get("/:id/stage-history", getCaseStageHistory);
+caseRouter.get("/:id/status-history", getCaseStatusHistory);
 caseRouter.put("/:id", updateCase);
 caseRouter.patch("/:id/status", updateCaseStatus);
 caseRouter.patch("/:id/archive", archiveCase);
