@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import axiosInstance from "../api/AxiosInstance";
+import axiosInstance from "../api/axiosInstance.js";
+import FeedbackToast from "../components/FeedbackToast.jsx";
 
 
 const inputClassName =
@@ -49,7 +50,7 @@ const Signup = () => {
   return (
     <main className="min-h-screen bg-slate-50 px-4 py-8 sm:px-6 lg:px-8">
       <div className="mx-auto flex min-h-[calc(100vh-4rem)] w-full max-w-5xl items-center justify-center">
-        <div className="grid w-full overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-xl shadow-slate-900/5 lg:min-h-[640px] lg:grid-cols-[0.9fr_1.1fr]">
+        <div className="grid w-full overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-xl shadow-slate-900/5 lg:min-h-640px lg:grid-cols-[0.9fr_1.1fr]">
           <aside className="relative hidden flex-col justify-between overflow-hidden bg-[#101a3a] p-10 text-white lg:flex xl:p-12">
             <div aria-hidden="true" className="absolute -bottom-32 -right-28 h-80 w-80 rounded-full bg-indigo-500/20 blur-3xl" />
 
@@ -108,9 +109,6 @@ const Signup = () => {
                   <p id="password-hint" className="mt-2 text-xs leading-5 text-slate-500">At least 8 characters, with uppercase and lowercase letters, a number, and a symbol.</p>
                 </div>
 
-                {message && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{message}</p>}
-                {error && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</p>}
-
                 <button type="submit" disabled={isSubmitting} className="flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-3.5 text-sm font-semibold text-white shadow-lg shadow-indigo-600/20 transition hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 disabled:cursor-wait disabled:opacity-70">
                   {isSubmitting ? "Creating your account…" : "Create account"}
                   {!isSubmitting && <span aria-hidden="true">→</span>}
@@ -126,6 +124,8 @@ const Signup = () => {
           </section>
         </div>
       </div>
+      <FeedbackToast message={message} type="success" onDismiss={() => setMessage("")} />
+      <FeedbackToast message={error} type="error" onDismiss={() => setError("")} />
     </main>
   );
 };

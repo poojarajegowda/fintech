@@ -1,6 +1,7 @@
 import axios from "axios";
 import { useState } from "react";
 import { Link } from "react-router-dom";
+import FeedbackToast from "../components/FeedbackToast.jsx";
 
 const inputClassName =
   "mt-2 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-slate-300 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10";
@@ -36,7 +37,7 @@ const ForgotPassword = () => {
   return (
     <main className="min-h-screen bg-slate-50 px-4 py-8 sm:px-6 lg:px-8">
       <div className="mx-auto flex min-h-[calc(100vh-4rem)] w-full max-w-5xl items-center justify-center">
-        <div className="grid w-full overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-xl shadow-slate-900/5 lg:min-h-[560px] lg:grid-cols-[0.9fr_1.1fr]">
+        <div className="grid w-full overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-xl shadow-slate-900/5 lg:min-h-560px lg:grid-cols-[0.9fr_1.1fr]">
           <aside className="relative hidden flex-col justify-between overflow-hidden bg-[#101a3a] p-10 text-white lg:flex xl:p-12">
             <div
               aria-hidden="true"
@@ -95,13 +96,11 @@ const ForgotPassword = () => {
               </div>
 
               {requestComplete ? (
-                <div
-                  role="status"
-                  className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm leading-6 text-emerald-800"
-                >
-                  If an account exists for that email, reset instructions have
-                  been sent. Check your inbox and spam folder.
-                </div>
+                <FeedbackToast
+                  message="If an account exists for that email, reset instructions have been sent. Check your inbox and spam folder."
+                  type="success"
+                  onDismiss={() => setRequestComplete(false)}
+                />
               ) : (
                 <form className="space-y-5" onSubmit={handleSubmit}>
                   <div>
@@ -130,12 +129,11 @@ const ForgotPassword = () => {
                   </div>
 
                   {error && (
-                    <p
-                      role="alert"
-                      className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700"
-                    >
-                      {error}
-                    </p>
+                    <FeedbackToast
+                      message={error}
+                      type="error"
+                      onDismiss={() => setError("")}
+                    />
                   )}
 
                   <button

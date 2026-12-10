@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, NavLink, useNavigate } from "react-router-dom";
 import axiosInstance from "../api/axiosInstance.js";
+import FeedbackToast from "../components/FeedbackToast.jsx";
 import OrganizationDashboard from "./OrganizationDashboard.jsx";
 
 const inputClass = "mt-2 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10";
@@ -119,7 +120,7 @@ const OrganizationManagement = () => {
 
   return (
     <div className="flex min-h-screen bg-[#f4f5ff] text-slate-900">
-      <aside className="sticky top-0 flex h-screen w-[72px] shrink-0 flex-col bg-[#111936] px-2 py-5 text-white sm:w-60 sm:px-4 lg:w-64 lg:px-5">
+      <aside className="sticky top-0 flex h-screen w-72px shrink-0 flex-col bg-[#111936] px-2 py-5 text-white sm:w-60 sm:px-4 lg:w-64 lg:px-5">
         <Link to="/home" className="mb-10 flex items-center justify-center gap-3 rounded-xl px-1 py-1.5 sm:justify-start sm:px-2" aria-label="Fintech home">
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-500 text-sm font-bold text-white">F</span>
           <span className="hidden text-base font-semibold tracking-tight sm:inline">Fintech<span className="text-indigo-300">.</span></span>
@@ -148,7 +149,7 @@ const OrganizationManagement = () => {
           </button>
         </nav>
 
-        <div className="mt-auto hidden rounded-2xl border border-white/10 bg-white/[0.06] p-4 sm:block">
+        <div className="mt-auto hidden rounded-2xl border border-white/10 bg-white/0.06 p-4 sm:block">
           <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-400/20 text-indigo-200">
             <Icon><path d="M12 3v3m0 12v3m9-9h-3M6 12H3m15.4 6.4-2.1-2.1M7.7 7.7 5.6 5.6m12.8 0-2.1 2.1M7.7 16.3l-2.1 2.1" /><circle cx="12" cy="12" r="4" /></Icon>
           </span>
@@ -161,7 +162,7 @@ const OrganizationManagement = () => {
         <div aria-hidden="true" className="pointer-events-none absolute -right-20 top-24 h-64 w-64 rounded-full bg-white/80 blur-2xl" />
         <div aria-hidden="true" className="pointer-events-none absolute -bottom-28 left-1/4 h-72 w-72 rounded-full bg-[#e6e9ff] blur-2xl" />
 
-        <header className="relative flex h-[76px] items-center justify-between gap-4 border-b border-indigo-100/70 px-5 sm:px-8 lg:px-10">
+        <header className="relative flex h-76px items-center justify-between gap-4 border-b border-indigo-100/70 px-5 sm:px-8 lg:px-10">
           <div>
             <p className="text-xs font-medium text-slate-400">Firm workspace</p>
             <p className="mt-1 text-sm font-semibold text-slate-700">{organizations.length ? "Organization dashboard" : "Organization setup"}</p>
@@ -179,9 +180,9 @@ const OrganizationManagement = () => {
           </div>
         </header>
 
-        <div className={`relative mx-auto min-h-[calc(100vh-76px)] ${organizations.length ? "max-w-[1500px] px-0 py-4" : "flex max-w-5xl items-center justify-center px-4 py-8 sm:px-8 lg:px-10"}`}>
-          {error && <p role="alert" className="absolute left-4 right-4 top-4 z-10 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700 sm:left-8 sm:right-8">{error}</p>}
-          {notice && <p role="status" className="absolute left-4 right-4 top-4 z-10 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 sm:left-8 sm:right-8">{notice}</p>}
+        <div className={`relative mx-auto min-h-[calc(100vh-76px)] ${organizations.length ? "max-w-1500px px-0 py-4" : "flex max-w-5xl items-center justify-center px-4 py-8 sm:px-8 lg:px-10"}`}>
+          {error && <FeedbackToast message={error} type="error" onDismiss={() => setError("")} />}
+          {notice && <FeedbackToast message={notice} type="success" onDismiss={() => setNotice("")} />}
 
           {isLoading ? (
             <section className="w-full max-w-xl rounded-2xl border border-white bg-white/90 p-8 text-center text-sm text-slate-500 shadow-xl shadow-indigo-900/5">Loading your organization…</section>

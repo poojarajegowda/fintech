@@ -1,6 +1,7 @@
 import axios from "axios";
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import FeedbackToast from "../components/FeedbackToast.jsx";
 
 const inputClassName =
   "mt-2 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-slate-300 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10";
@@ -68,7 +69,7 @@ const ResetPassword = () => {
   return (
     <main className="min-h-screen bg-slate-50 px-4 py-8 sm:px-6 lg:px-8">
       <div className="mx-auto flex min-h-[calc(100vh-4rem)] w-full max-w-5xl items-center justify-center">
-        <div className="grid w-full overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-xl shadow-slate-900/5 lg:min-h-[640px] lg:grid-cols-[0.9fr_1.1fr]">
+        <div className="grid w-full overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-xl shadow-slate-900/5 lg:min-h-640px lg:grid-cols-[0.9fr_1.1fr]">
           <aside className="relative hidden flex-col justify-between overflow-hidden bg-[#101a3a] p-10 text-white lg:flex xl:p-12">
             <div
               aria-hidden="true"
@@ -126,87 +127,64 @@ const ResetPassword = () => {
                 </p>
               </div>
 
-              {message ? (
-                <div className="space-y-5">
-                  <p
-                    role="status"
-                    className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm leading-6 text-emerald-800"
+              <FeedbackToast message={message} type="success" onDismiss={() => setMessage("")} />
+              <FeedbackToast message={error} type="error" onDismiss={() => setError("")} />
+
+              <form className="space-y-5" onSubmit={handleResetPassword}>
+                <div>
+                  <label
+                    htmlFor="new-password"
+                    className="text-sm font-medium text-slate-700"
                   >
-                    {message}
-                  </p>
-                  <Link
-                    to="/login"
-                    className="flex w-full items-center justify-center rounded-xl bg-indigo-600 px-5 py-3.5 text-sm font-semibold text-white shadow-lg shadow-indigo-600/20 transition hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
-                  >
-                    Back to sign in
-                  </Link>
+                    New password
+                  </label>
+                  <input
+                    id="new-password"
+                    type="password"
+                    name="password"
+                    autoComplete="new-password"
+                    required
+                    minLength={8}
+                    value={password}
+                    onChange={(event) => {
+                      setPassword(event.target.value);
+                      setError("");
+                    }}
+                    className={inputClassName}
+                  />
                 </div>
-              ) : (
-                <form className="space-y-5" onSubmit={handleResetPassword}>
-                  <div>
-                    <label
-                      htmlFor="new-password"
-                      className="text-sm font-medium text-slate-700"
-                    >
-                      New password
-                    </label>
-                    <input
-                      id="new-password"
-                      type="password"
-                      name="password"
-                      autoComplete="new-password"
-                      required
-                      minLength={8}
-                      value={password}
-                      onChange={(event) => {
-                        setPassword(event.target.value);
-                        setError("");
-                      }}
-                      className={inputClassName}
-                    />
-                  </div>
 
-                  <div>
-                    <label
-                      htmlFor="confirm-password"
-                      className="text-sm font-medium text-slate-700"
-                    >
-                      Confirm new password
-                    </label>
-                    <input
-                      id="confirm-password"
-                      type="password"
-                      name="confirmPassword"
-                      autoComplete="new-password"
-                      required
-                      minLength={8}
-                      value={confirmPassword}
-                      onChange={(event) => {
-                        setConfirmPassword(event.target.value);
-                        setError("");
-                      }}
-                      className={inputClassName}
-                    />
-                  </div>
-
-                  {error && (
-                    <p
-                      role="alert"
-                      className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700"
-                    >
-                      {error}
-                    </p>
-                  )}
-
-                  <button
-                    type="submit"
-                    disabled={isSubmitting}
-                    className="flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-3.5 text-sm font-semibold text-white shadow-lg shadow-indigo-600/20 transition hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 disabled:cursor-wait disabled:opacity-70"
+                <div>
+                  <label
+                    htmlFor="confirm-password"
+                    className="text-sm font-medium text-slate-700"
                   >
-                    {isSubmitting ? "Updating password…" : "Reset password"}
-                  </button>
-                </form>
-              )}
+                    Confirm new password
+                  </label>
+                  <input
+                    id="confirm-password"
+                    type="password"
+                    name="confirmPassword"
+                    autoComplete="new-password"
+                    required
+                    minLength={8}
+                    value={confirmPassword}
+                    onChange={(event) => {
+                      setConfirmPassword(event.target.value);
+                      setError("");
+                    }}
+                    className={inputClassName}
+                  />
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={isSubmitting}
+                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-3.5 text-sm font-semibold text-white shadow-lg shadow-indigo-600/20 transition hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 disabled:cursor-wait disabled:opacity-70"
+                >
+                  {isSubmitting ? "Updating password…" : "Reset password"}
+                </button>
+              </form>
 
               <p className="mt-7 text-center text-sm text-slate-500">
                 Need a new reset link?{" "}

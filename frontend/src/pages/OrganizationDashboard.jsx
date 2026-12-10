@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import axiosInstance from "../api/axiosInstance.js";
+import FeedbackToast from "../components/FeedbackToast.jsx";
 
 const Icon = ({ children, className = "h-5 w-5" }) => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">{children}</svg>
@@ -181,8 +182,8 @@ const OrganizationDashboard = ({ organization, organizations, onSelectOrganizati
 
   return (
     <div className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
-      {error && <div role="alert" className="mb-5 flex items-start justify-between gap-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700"><span>{error}</span><button type="button" onClick={() => setError("")} aria-label="Dismiss error">×</button></div>}
-      {notice && <div role="status" className="mb-5 flex items-start justify-between gap-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800"><span>{notice}</span><button type="button" onClick={() => setNotice("")} aria-label="Dismiss message">×</button></div>}
+      <FeedbackToast message={error} type="error" onDismiss={() => setError("")} />
+      <FeedbackToast message={notice} type="success" onDismiss={() => setNotice("")} />
 
       <div className="flex flex-col gap-5 border-b border-slate-200 pb-6 md:flex-row md:items-start md:justify-between">
         <div className="flex min-w-0 items-start gap-4">
@@ -234,7 +235,7 @@ const OrganizationDashboard = ({ organization, organizations, onSelectOrganizati
             </label>
 
             <div className="mt-4 overflow-x-auto">
-              <table className="w-full min-w-[800px] text-left text-sm">
+              <table className="w-full min-w-800px text-left text-sm">
                 <thead><tr className="border-y border-slate-100 bg-slate-50/70 text-[11px] font-semibold uppercase tracking-wide text-slate-400"><th className="px-3 py-3">Name</th><th className="px-3 py-3">Email</th><th className="px-3 py-3">Role</th><th className="px-3 py-3">Status</th><th className="px-3 py-3">Joined on</th><th className="px-3 py-3 text-right">Actions</th></tr></thead>
                 <tbody className="divide-y divide-slate-100">
                   {isLoading ? <tr><td colSpan="6" className="px-3 py-12 text-center text-sm text-slate-500">Loading members…</td></tr> : filteredMembers.map((member) => (
@@ -284,7 +285,7 @@ const OrganizationDashboard = ({ organization, organizations, onSelectOrganizati
       {selectedTab === "invitations" && (
         <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"><div><h2 className="text-lg font-bold text-slate-950">Invitations</h2><p className="mt-1 text-sm text-slate-500">Track and resend invitations to join {organization.name}.</p></div>{canInvite && <button type="button" onClick={() => setIsInviteOpen(true)} className="rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700">Invite member</button>}</div>
-          <div className="mt-5 overflow-x-auto"><table className="w-full min-w-[680px] text-left text-sm"><thead><tr className="border-y border-slate-100 bg-slate-50/70 text-[11px] font-semibold uppercase tracking-wide text-slate-400"><th className="px-3 py-3">Name</th><th className="px-3 py-3">Email</th><th className="px-3 py-3">Role</th><th className="px-3 py-3">Status</th><th className="px-3 py-3">Expires</th><th className="px-3 py-3">Actions</th></tr></thead><tbody className="divide-y divide-slate-100">{pendingInvitations.map((member) => <tr key={member.membership_id}><td className="px-3 py-3 font-semibold text-slate-800">{nameFor(member)}</td><td className="px-3 py-3 text-slate-500">{member.email}</td><td className="px-3 py-3"><RoleBadge role={member.role} /></td><td className="px-3 py-3"><StatusBadge status={member.status} /></td><td className="px-3 py-3 text-slate-500">{formatDate(member.invitation_expires_at)}</td><td className="px-3 py-3"><button type="button" onClick={() => resendInvitation(member)} disabled={!canInvite || savingMembershipId === member.membership_id} className="text-xs font-semibold text-indigo-600 hover:underline disabled:text-slate-300">Resend</button></td></tr>)}{pendingInvitations.length === 0 && <tr><td colSpan="6" className="px-3 py-12 text-center text-sm text-slate-500">No pending invitations.</td></tr>}</tbody></table></div>
+          <div className="mt-5 overflow-x-auto"><table className="w-full min-w-680px text-left text-sm"><thead><tr className="border-y border-slate-100 bg-slate-50/70 text-[11px] font-semibold uppercase tracking-wide text-slate-400"><th className="px-3 py-3">Name</th><th className="px-3 py-3">Email</th><th className="px-3 py-3">Role</th><th className="px-3 py-3">Status</th><th className="px-3 py-3">Expires</th><th className="px-3 py-3">Actions</th></tr></thead><tbody className="divide-y divide-slate-100">{pendingInvitations.map((member) => <tr key={member.membership_id}><td className="px-3 py-3 font-semibold text-slate-800">{nameFor(member)}</td><td className="px-3 py-3 text-slate-500">{member.email}</td><td className="px-3 py-3"><RoleBadge role={member.role} /></td><td className="px-3 py-3"><StatusBadge status={member.status} /></td><td className="px-3 py-3 text-slate-500">{formatDate(member.invitation_expires_at)}</td><td className="px-3 py-3"><button type="button" onClick={() => resendInvitation(member)} disabled={!canInvite || savingMembershipId === member.membership_id} className="text-xs font-semibold text-indigo-600 hover:underline disabled:text-slate-300">Resend</button></td></tr>)}{pendingInvitations.length === 0 && <tr><td colSpan="6" className="px-3 py-12 text-center text-sm text-slate-500">No pending invitations.</td></tr>}</tbody></table></div>
         </section>
       )}
 

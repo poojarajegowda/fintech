@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import axiosInstance from "../api/axiosInstance";
+import FeedbackToast from "../components/FeedbackToast.jsx";
 
 const AcceptInvitation = () => {
   const [searchParams] = useSearchParams();
@@ -21,7 +22,7 @@ const AcceptInvitation = () => {
     const loadInvitation = async () => {
       const invitationRequest = axiosInstance.get(`/organizations/invitations/${encodeURIComponent(token)}`);
       const userRequest = axiosInstance.get("/auth/me").catch(() => null);
-      const [invitationResult, userResult] = await Promise.allSettled([invitationRequest, userRequest]);
+      const [invitationResult, userRequestResult] = await Promise.allSettled([invitationRequest, userRequest]);
 
       if (!active) return;
       if (invitationResult.status === "fulfilled") {
@@ -29,8 +30,8 @@ const AcceptInvitation = () => {
       } else {
         setError(invitationResult.reason.response?.data?.message || "This invitation is invalid or has expired.");
       }
-      if (userResult.status === "fulfilled" && userResult.value) {
-        setCurrentUser(userResult.value.data.data);
+      if (userRequestResult.status === "fulfilled" && userRequestResult.value) {
+        setCurrentUser(userRequestResult.value.data.data);
       }
       setIsLoading(false);
     };
@@ -75,8 +76,9 @@ const AcceptInvitation = () => {
             <p className="text-xs font-semibold uppercase tracking-[0.16em] text-indigo-600">Organization invitation</p>
             <h1 className="mt-2 text-2xl font-semibold tracking-tight">{hasAccepted ? "You’re in" : invitation ? `Join ${invitation.organizationName}` : "Invitation unavailable"}</h1>
             {invitation && !hasAccepted && <p className="mt-3 text-sm leading-6 text-slate-500">You were invited as <span className="font-semibold capitalize text-slate-700">{invitation.role}</span> using <span className="font-semibold text-slate-700">{invitation.email}</span>. Accepting adds your account to this organization.</p>}
-            {error && <p role="alert" className="mt-5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</p>}
-            {notice && <p role="status" className="mt-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{notice}</p>}
+
+            <FeedbackToast message={error} type="error" onDismiss={() => setError("")} />
+            <FeedbackToast message={notice} type="success" onDismiss={() => setNotice("")} />
 
             {hasAccepted ? (
               <Link to="/organizations" className="mt-6 inline-flex w-full justify-center rounded-xl bg-indigo-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-indigo-700">Open organizations</Link>
