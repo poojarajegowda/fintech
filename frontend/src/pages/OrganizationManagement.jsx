@@ -139,6 +139,10 @@ const OrganizationManagement = () => {
             <Icon><path d="M3 21h18M5 21V7l7-4 7 4v14M9 10h.01M9 14h.01M9 18h.01M15 10h.01M15 14h.01M15 18h.01" /></Icon>
             <span className="hidden sm:inline">Organizations</span>
           </NavLink>
+          <NavLink to={selectedOrganization ? `/clients?organization=${selectedOrganization.id}` : "/clients"} className={({ isActive }) => `flex items-center justify-center gap-3 rounded-xl px-3 py-3 text-sm font-medium transition sm:justify-start ${isActive ? "bg-indigo-500 text-white shadow-lg shadow-indigo-950/20" : "text-slate-300 hover:bg-white/10 hover:text-white"}`}>
+            <Icon><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M20 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" /></Icon>
+            <span className="hidden sm:inline">Clients</span>
+          </NavLink>
           <button type="button" disabled title="Profile settings are coming soon" className="flex w-full cursor-not-allowed items-center justify-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-slate-500 sm:justify-start">
             <Icon><circle cx="12" cy="8" r="4" /><path d="M5 21a7 7 0 0 1 14 0" /></Icon>
             <span className="hidden sm:inline">Profile</span>
