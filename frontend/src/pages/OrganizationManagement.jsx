@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, NavLink, useNavigate } from "react-router-dom";
+import { Link, NavLink, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import axiosInstance from "../api/axiosInstance.js";
 import OrganizationDashboard from "./OrganizationDashboard.jsx";
 
@@ -54,8 +54,11 @@ const OrganizationManagement = () => {
   const [isCreating, setIsCreating] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
+  const location = useLocation();
+  const [notice, setNotice] = useState(location.state?.notice || "");
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const requestedOrganizationId = searchParams.get("organization") || "";
 
   useEffect(() => {
     let active = true;
@@ -66,7 +69,8 @@ const OrganizationManagement = () => {
         if (!active) return;
         const rows = organizationResponse.data.data || [];
         setOrganizations(rows);
-        if (rows.length) setSelectedOrganizationId(String(rows[0].id));
+        const requestedOrganization = rows.find((organization) => String(organization.id) === requestedOrganizationId);
+        if (rows.length) setSelectedOrganizationId(String(requestedOrganization?.id || rows[0].id));
         setUser(userResponse.data.data);
       })
       .catch((requestError) => {
@@ -82,7 +86,7 @@ const OrganizationManagement = () => {
       });
 
     return () => { active = false; };
-  }, [navigate]);
+  }, [navigate, requestedOrganizationId]);
 
   const handleCreateOrganization = async (event) => {
     event.preventDefault();

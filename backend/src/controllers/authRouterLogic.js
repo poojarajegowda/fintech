@@ -22,9 +22,26 @@ export const signup= async(req,res)=>{
   });
     }
 
-    const {first_name,last_name,email,password} = result.data;
+    const {first_name,last_name,email,password,invitation_token: invitationToken} = result.data;
 
     try{
+
+        if (invitationToken) {
+          const [invitations] = await pool.query(
+            `SELECT invite_email, invitation_expires_at
+             FROM organization_member
+             WHERE invitation_token_hash = ? AND status = 'pending'
+             LIMIT 1`,
+            [hashVerificationToken(invitationToken)],
+          );
+          const invitation = invitations[0];
+          if (!invitation || new Date(invitation.invitation_expires_at).getTime() <= Date.now()) {
+            return res.status(404).json({ message: "This invitation is invalid or has expired." });
+          }
+          if (invitation.invite_email.toLowerCase() !== email.toLowerCase()) {
+            return res.status(403).json({ message: "Sign up with the email address that received this invitation." });
+          }
+        }
 
         //is email already exists
         const [existingUser]= await pool.query(
@@ -47,8 +64,11 @@ export const signup= async(req,res)=>{
         const expiryTime= new Date(Date.now()+ 15*60*1000)
 
         //verification link
-        const verificationLink =
-      `http://localhost:3000/auth/verify-email?token=${verificationToken}`;
+        const returnTo = invitationToken ? `/accept-invitation?token=${invitationToken}` : "/login";
+        const verificationUrl = new URL("/auth/verify-email", process.env.BACKEND_URL || "http://localhost:3000");
+        verificationUrl.searchParams.set("token", verificationToken);
+        verificationUrl.searchParams.set("returnTo", returnTo);
+        const verificationLink = verificationUrl.toString();
 
 
       
@@ -193,7 +213,7 @@ export const verifyEmail = async (req, res) => {
     const hashVerifyToken= hashVerificationToken(token)
 
     const [users]= await pool.query(`
-        select id, email_verified, verification_token_expires_at 
+        select id, email, email_verified, verification_token_expires_at
         from user
         where verification_token_hash=?`,[hashVerifyToken])
 
@@ -220,9 +240,16 @@ await pool.query(
   [user.id]
 );
 
-return res.redirect(
-  "http://localhost:5173/login"
-);
+    const requestedReturnTo = typeof req.query.returnTo === "string" ? req.query.returnTo : "/login";
+    const invitationReturn = requestedReturnTo.match(/^\/accept-invitation\?token=([a-f0-9]{64})$/i);
+    const frontendUrl = (process.env.FRONTEND_URL || "http://localhost:5173").replace(/\/$/, "");
+    const redirectUrl = new URL("/login", frontendUrl);
+    if (invitationReturn) {
+      redirectUrl.searchParams.set("returnTo", requestedReturnTo);
+    }
+    redirectUrl.searchParams.set("email", users[0].email);
+    redirectUrl.searchParams.set("verified", "1");
+    return res.redirect(redirectUrl.toString());
 
   } catch (error) {
   console.error("Email verification error:", error);
