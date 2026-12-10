@@ -155,7 +155,7 @@ const AcceptInvitation = () => {
 
                 {currentUser && !emailMatches && (
                   <p className="mt-5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-900">
-                    You’re signed in as <strong>{currentUser.email}</strong>. Sign in with the invited email to continue.
+                    Sign in with the invited email to continue.
                   </p>
                 )}
                 <FeedbackToast message={error} type="error" onDismiss={() => setError("")} />
