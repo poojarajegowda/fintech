@@ -6,6 +6,7 @@ import profileRouter from "./routes/profileRouter.js";
 import cors from "cors"
 import passwordRouter from "./routes/passwordRouter.js";
 import organizationRouter from "./routes/organizationRouter.js";
+import clientRouter from "./routes/clientRouter.js";
 
 
 dotenv.config();
@@ -25,6 +26,7 @@ app.use("/auth",authRouter);
 app.use("/auth",profileRouter);
 app.use("/auth",passwordRouter);
 app.use("/organizations", organizationRouter);
+app.use("/clients", clientRouter);
 
 
 

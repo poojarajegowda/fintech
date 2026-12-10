@@ -6,6 +6,10 @@ import ForgotPassword from './pages/ForgotPassword'
 import ResetPassword from './pages/ResetPassword'
 import OrganizationManagement from './pages/OrganizationManagement'
 import AcceptInvitation from './pages/AcceptInvitation'
+import ClientManagement from './pages/ClientManagement.jsx'
+import ClientList from './pages/ClientList.jsx'
+import ClientForm from './pages/ClientForm.jsx'
+import ClientDetails from './pages/ClientDetails.jsx'
 
 
 function App() {
@@ -18,6 +22,12 @@ function App() {
         <Route path="/forgot-password" element={<ForgotPassword />} />
         <Route path="/home" element={<Home />} />
         <Route path="/organizations" element={<OrganizationManagement />} />
+        <Route path="/clients" element={<ClientManagement />}>
+          <Route index element={<ClientList />} />
+          <Route path="new" element={<ClientForm />} />
+          <Route path=":clientId" element={<ClientDetails />} />
+          <Route path=":clientId/edit" element={<ClientForm />} />
+        </Route>
         <Route path="/accept-invitation" element={<AcceptInvitation />} />
         <Route path="/reset-password" element={<ResetPassword />} />
       </Routes>
