@@ -41,7 +41,6 @@ export const updateCaseSchema = z.object({
   assessment_year: caseFields.assessment_year,
   authority: caseFields.authority,
   authority_reference: caseFields.authority_reference,
-  current_stage: caseFields.current_stage,
   assigned_to_user_id: caseFields.assigned_to_user_id,
   priority: caseFields.priority,
   description: caseFields.description,

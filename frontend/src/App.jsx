@@ -14,6 +14,7 @@ import CaseManagement from './pages/CaseManagement.jsx'
 import CaseList from './pages/CaseList.jsx'
 import CaseForm from './pages/CaseForm.jsx'
 import CaseDetails from './pages/CaseDetails.jsx'
+import CaseStageSettings from './pages/CaseStageSettings.jsx'
 
 
 function App() {
@@ -36,6 +37,7 @@ function App() {
           <Route index element={<CaseList />} />
           <Route path="new" element={<CaseForm />} />
           <Route path="my" element={<CaseList mine />} />
+          <Route path="stages" element={<CaseStageSettings />} />
           <Route path=":caseId" element={<CaseDetails />} />
           <Route path=":caseId/edit" element={<CaseForm />} />
         </Route>
