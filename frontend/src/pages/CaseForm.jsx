@@ -1,11 +1,17 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useOutletContext, useParams } from "react-router-dom";
 import axiosInstance from "../api/axiosInstance.js";
+import SearchableSelect from "../components/SearchableSelect.jsx";
 import { caseRequestConfig } from "../utils/caseManagement.js";
 
 const fieldClass = "mt-2 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10";
 const freshForm = { client_id: "", case_number: "", case_title: "", case_type: "Income Tax", assessment_year: "", authority: "", authority_reference: "", current_stage: "Assessment", assigned_to_user_id: "", priority: "MEDIUM", description: "", status: "ACTIVE" };
 const sections = "rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7";
+const caseTypeOptions = ["Income Tax", "GST", "Corporate Tax", "TDS"].map((label) => ({ value: label, label }));
+const authorityOptions = ["Assessing Officer", "Commissioner of Income Tax (Appeals)", "Income Tax Appellate Tribunal", "High Court", "GST Appellate Tribunal"].map((label) => ({ value: label, label }));
+const stageOptions = ["Assessment", "Appeal", "Tribunal", "High Court", "Supreme Court"].map((label) => ({ value: label, label }));
+const priorityOptions = [{ value: "LOW", label: "Low" }, { value: "MEDIUM", label: "Medium" }, { value: "HIGH", label: "High" }];
+const statusOptions = [{ value: "ACTIVE", label: "Active" }, { value: "ON_HOLD", label: "On hold" }, { value: "CLOSED", label: "Closed" }];
 
 export default function CaseForm() {
   const { organization, organizationId, workspaceUrl } = useOutletContext();
@@ -47,6 +53,11 @@ export default function CaseForm() {
   const update = (event) => { setForm((current) => ({ ...current, [event.target.name]: event.target.value })); setError(""); };
   const submit = async (event) => {
     event.preventDefault(); setError(""); setSaving(true);
+    if ((!editing && !form.client_id) || !form.case_type || !form.authority || !form.current_stage || !form.assigned_to_user_id || !form.priority || (!editing && !form.status)) {
+      setError("Choose a client, case type, authority, stage, assignee, priority and status before saving.");
+      setSaving(false);
+      return;
+    }
     const payload = editing ? {
       case_title: form.case_title, case_type: form.case_type, assessment_year: form.assessment_year, authority: form.authority,
       authority_reference: form.authority_reference, current_stage: form.current_stage,
@@ -66,9 +77,9 @@ export default function CaseForm() {
   if (loading) return <div role="status" className="rounded-2xl bg-white p-8 text-center text-sm text-slate-500">Loading case details…</div>;
   if (editing && !canManage) return <section className={sections}><h1 className="text-xl font-semibold">Case can’t be edited</h1><p className="mt-2 text-sm text-slate-500">You need permission to manage this case, and archived cases must be restored first.</p>{error && <p role="alert" className="mt-3 text-sm text-rose-700">{error}</p>}<Link to={workspaceUrl(organizationId, `/${caseId}`)} className="mt-5 inline-flex rounded-xl bg-indigo-600 px-4 py-3 text-sm font-semibold text-white">Return to case</Link></section>;
 
-  const selectClass = fieldClass;
-  const label = (text, name, control, required = false) => <label className="block text-sm font-medium text-slate-700">{text}{required && <span className="text-rose-500"> *</span>}{control}</label>;
+  const label = (text, name, control, required = false) => <div><label htmlFor={name} className="block text-sm font-medium text-slate-700">{text}{required && <span className="text-rose-500"> *</span>}</label>{control}</div>;
   const input = (name, props = {}) => <input id={name} name={name} value={form[name] ?? ""} onChange={update} required={props.required} placeholder={props.placeholder} className={fieldClass} />;
+  const searchable = (name, options, placeholder, allowCustom = false) => <SearchableSelect id={name} label={name.replaceAll("_", " ")} value={form[name]} options={options} placeholder={placeholder} allowCustom={allowCustom} onChange={(value) => { setForm((current) => ({ ...current, [name]: value })); setError(""); }} />;
   const backUrl = workspaceUrl(organizationId, editing ? `/${caseId}` : "");
   return <section className="mx-auto max-w-5xl">
     <Link to={backUrl} className="inline-flex items-center gap-2 text-sm font-medium text-slate-500 hover:text-indigo-700"><span aria-hidden="true">←</span> {editing ? "Back to case" : "Back to cases"}</Link>
@@ -76,19 +87,19 @@ export default function CaseForm() {
     {error && <p role="alert" className="mt-5 rounded-xl bg-rose-50 p-4 text-sm text-rose-700">{error}</p>}
     <form onSubmit={submit} className="mt-6 space-y-5">
       {!editing && <section className={sections}><div className="mb-5 border-b border-slate-100 pb-4"><h2 className="text-sm font-bold uppercase tracking-[0.12em]">Basic information</h2><p className="mt-1 text-xs text-slate-400">Link this matter to an existing organization client.</p></div><div className="grid gap-5 sm:grid-cols-2">
-        {label("Client", "client_id", <select id="client_id" name="client_id" value={form.client_id} onChange={update} required className={selectClass}><option value="">Select a client</option>{clients.map((client) => <option key={client.id} value={client.id}>{client.client_name}</option>)}</select>, true)}
+        {label("Client", "client_id", searchable("client", clients.map((client) => ({ value: String(client.id), label: client.client_name })), "Select a client"), true)}
         {label("Case number", "case_number", input("case_number", { required: true, placeholder: "e.g. IT-2026-001" }), true)}
-      </div><div className="mt-5 grid gap-5 sm:grid-cols-2">{label("Case title", "case_title", input("case_title", { required: true, placeholder: "Brief description of the matter" }), true)}{label("Case type", "case_type", <><input id="case_type" name="case_type" list="case-type-options" value={form.case_type} onChange={update} required placeholder="Income Tax, GST…" className={fieldClass}/><datalist id="case-type-options"><option value="Income Tax"/><option value="GST"/><option value="Corporate Tax"/><option value="TDS"/></datalist></>, true)}</div><div className="mt-5">{label("Assessment year", "assessment_year", input("assessment_year", { required: true, placeholder: "2025-26" }), true)}<p className="mt-1 text-xs text-slate-400">Use the format YYYY-YY.</p></div><div className="mt-5">{label("Description", "description", <textarea id="description" name="description" rows="4" value={form.description} onChange={update} placeholder="Matter background and key details" className={fieldClass}/>)}</div></section>}
-      {editing && <section className={sections}><div className="mb-5 border-b border-slate-100 pb-4"><h2 className="text-sm font-bold uppercase tracking-[0.12em]">Case details</h2><p className="mt-1 text-xs text-slate-400">{form.case_title}</p></div><div className="grid gap-5 sm:grid-cols-2">{label("Case title", "case_title", input("case_title", { required: true }), true)}{label("Case type", "case_type", input("case_type", { required: true }), true)}{label("Assessment year", "assessment_year", input("assessment_year", { required: true, placeholder: "2025-26" }), true)}{label("Description", "description", <textarea id="description" name="description" rows="3" value={form.description} onChange={update} className={fieldClass}/>)}</div></section>}
+      </div><div className="mt-5 grid gap-5 sm:grid-cols-2">{label("Case title", "case_title", input("case_title", { required: true, placeholder: "Brief description of the matter" }), true)}{label("Case type", "case_type", searchable("case type", caseTypeOptions, "Select or enter a case type", true), true)}</div><div className="mt-5">{label("Assessment year", "assessment_year", input("assessment_year", { required: true, placeholder: "2025-26" }), true)}<p className="mt-1 text-xs text-slate-400">Use the format YYYY-YY.</p></div><div className="mt-5">{label("Description", "description", <textarea id="description" name="description" rows="4" value={form.description} onChange={update} placeholder="Matter background and key details" className={fieldClass}/>)}</div></section>}
+      {editing && <section className={sections}><div className="mb-5 border-b border-slate-100 pb-4"><h2 className="text-sm font-bold uppercase tracking-[0.12em]">Case details</h2><p className="mt-1 text-xs text-slate-400">{form.case_title}</p></div><div className="grid gap-5 sm:grid-cols-2">{label("Case title", "case_title", input("case_title", { required: true }), true)}{label("Case type", "case_type", searchable("case type", caseTypeOptions, "Select or enter a case type", true), true)}{label("Assessment year", "assessment_year", input("assessment_year", { required: true, placeholder: "2025-26" }), true)}{label("Description", "description", <textarea id="description" name="description" rows="3" value={form.description} onChange={update} className={fieldClass}/>)}</div></section>}
       <section className={sections}><div className="mb-5 border-b border-slate-100 pb-4"><h2 className="text-sm font-bold uppercase tracking-[0.12em]">Authority information</h2><p className="mt-1 text-xs text-slate-400">Record the forum and current procedural stage.</p></div><div className="grid gap-5 sm:grid-cols-2">
-        {label("Authority / forum", "authority", <><input id="authority" name="authority" list="authority-options" value={form.authority} onChange={update} required placeholder="e.g. Commissioner of Income Tax (Appeals)" className={fieldClass}/><datalist id="authority-options"><option value="Assessing Officer"/><option value="Commissioner of Income Tax (Appeals)"/><option value="Income Tax Appellate Tribunal"/><option value="High Court"/><option value="GST Appellate Tribunal"/></datalist></>, true)}
+        {label("Authority / forum", "authority", searchable("authority or forum", authorityOptions, "Select or enter an authority", true), true)}
         {label("Reference number", "authority_reference", input("authority_reference", { placeholder: "Authority reference (optional)" }))}
-        {label("Current stage", "current_stage", <><input id="current_stage" name="current_stage" list="stage-options" value={form.current_stage} onChange={update} required placeholder="Assessment, Appeal…" className={fieldClass}/><datalist id="stage-options"><option value="Assessment"/><option value="Appeal"/><option value="Tribunal"/><option value="High Court"/><option value="Supreme Court"/></datalist></>, true)}
+        {label("Current stage", "current_stage", searchable("current stage", stageOptions, "Select or enter a stage", true), true)}
       </div></section>
       <section className={sections}><div className="mb-5 border-b border-slate-100 pb-4"><h2 className="text-sm font-bold uppercase tracking-[0.12em]">Assignment and status</h2><p className="mt-1 text-xs text-slate-400">Choose an active organization member responsible for the matter.</p></div><div className="grid gap-5 sm:grid-cols-2">
-        {label("Assigned employee", "assigned_to_user_id", <select id="assigned_to_user_id" name="assigned_to_user_id" value={form.assigned_to_user_id} onChange={update} required className={selectClass}><option value="">Select an employee</option>{members.map((member) => <option key={member.id} value={member.id}>{[member.first_name, member.last_name].filter(Boolean).join(" ") || member.email}</option>)}</select>, true)}
-        {label("Priority", "priority", <select id="priority" name="priority" value={form.priority} onChange={update} className={selectClass}><option value="LOW">Low</option><option value="MEDIUM">Medium</option><option value="HIGH">High</option></select>)}
-        {!editing && label("Status", "status", <select id="status" name="status" value={form.status} onChange={update} className={selectClass}><option value="ACTIVE">Active</option><option value="ON_HOLD">On hold</option><option value="CLOSED">Closed</option></select>)}
+        {label("Assigned employee", "assigned_to_user_id", searchable("assigned employee", members.map((member) => ({ value: String(member.id), label: [member.first_name, member.last_name].filter(Boolean).join(" ") || member.email })), "Select an employee"), true)}
+        {label("Priority", "priority", searchable("priority", priorityOptions, "Select priority"))}
+        {!editing && label("Status", "status", searchable("status", statusOptions, "Select status"))}
       </div></section>
       <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end"><Link to={backUrl} className="rounded-xl border border-slate-200 px-5 py-3 text-center text-sm font-semibold text-slate-600 hover:bg-slate-50">Cancel</Link><button type="submit" disabled={saving} className="rounded-xl bg-indigo-600 px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-indigo-600/20 hover:bg-indigo-700 disabled:opacity-60">{saving ? "Saving…" : editing ? "Save changes" : "Create case"}</button></div>
     </form>
