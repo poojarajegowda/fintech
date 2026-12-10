@@ -1,5 +1,6 @@
 import pool from "../config/db.js";
 import { parseCreateCase, parseUpdateCase } from "../validations/caseValidation.js";
+import { createInitialCaseAssignments, setPrimaryAssignment, syncSupportingAssignments } from "../services/caseAssignmentService.js";
 
 const canManageAllCases = (role) => role === "owner" || role === "admin";
 const canManageCase = (organization, item) => canManageAllCases(organization.role) ||
@@ -59,6 +60,7 @@ const listFields = `
   c.created_at, c.updated_at,
   cl.client_name,
   assigned.first_name AS assigned_first_name, assigned.last_name AS assigned_last_name,
+  (SELECT COUNT(*) FROM case_assignments ca WHERE ca.organization_id = c.organization_id AND ca.case_id = c.id AND ca.is_active = 1) AS team_count,
   NULL AS next_hearing_date`;
 
 const caseJoins = `
@@ -92,7 +94,11 @@ export const listCases = async (req, res) => {
     parameters.push(clientId);
   }
   if (assignedToUserId) {
-    conditions.push("c.assigned_to_user_id = ?");
+    conditions.push(`EXISTS (
+      SELECT 1 FROM case_assignments assigned_filter
+      WHERE assigned_filter.organization_id = c.organization_id AND assigned_filter.case_id = c.id
+        AND assigned_filter.user_id = ? AND assigned_filter.is_active = 1
+    )`);
     parameters.push(assignedToUserId);
   }
   if (type) {
@@ -176,6 +182,13 @@ export const createCase = async (req, res) => {
         caseDetails.assigned_to_user_id, caseDetails.priority, nullable(caseDetails.description),
         caseDetails.status, organization.userId],
     );
+    await createInitialCaseAssignments(connection, {
+      organizationId: organization.id,
+      caseId: result.insertId,
+      primaryUserId: caseDetails.assigned_to_user_id,
+      supportingUserIds: caseDetails.supporting_user_ids,
+      assignedBy: organization.userId,
+    });
     await logCaseActivity(connection, {
       organizationId: organization.id,
       caseId: result.insertId,
@@ -290,6 +303,24 @@ export const updateCase = async (req, res) => {
       await connection.rollback();
       transactionStarted = false;
       return res.status(referenceError.status).json({ message: referenceError.message });
+    }
+
+    if (existing.assigned_to_user_id !== updates.assigned_to_user_id) {
+      await setPrimaryAssignment(connection, {
+        organizationId: organization.id,
+        caseId,
+        userId: updates.assigned_to_user_id,
+        changedBy: organization.userId,
+      });
+    }
+    if (updates.supporting_user_ids !== undefined) {
+      await syncSupportingAssignments(connection, {
+        organizationId: organization.id,
+        caseId,
+        primaryUserId: updates.assigned_to_user_id,
+        supportingUserIds: updates.supporting_user_ids,
+        changedBy: organization.userId,
+      });
     }
 
     const changedFields = Object.keys(updates);

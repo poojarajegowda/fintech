@@ -24,8 +24,16 @@ const caseFields = {
 
 export const createCaseSchema = z.object({
   ...caseFields,
+  supporting_user_ids: z.array(z.number().int().positive()).max(100).default([]),
   status: z.enum(["ACTIVE", "ON_HOLD", "CLOSED"]).default("ACTIVE"),
-}).strict();
+}).strict().superRefine((value, context) => {
+  if (value.supporting_user_ids.includes(value.assigned_to_user_id)) {
+    context.addIssue({ code: "custom", path: ["supporting_user_ids"], message: "The primary employee cannot also be selected as a supporting employee." });
+  }
+  if (new Set(value.supporting_user_ids).size !== value.supporting_user_ids.length) {
+    context.addIssue({ code: "custom", path: ["supporting_user_ids"], message: "An employee can only be assigned once." });
+  }
+});
 
 export const updateCaseSchema = z.object({
   case_title: caseFields.case_title,
@@ -37,7 +45,15 @@ export const updateCaseSchema = z.object({
   assigned_to_user_id: caseFields.assigned_to_user_id,
   priority: caseFields.priority,
   description: caseFields.description,
-}).strict();
+  supporting_user_ids: z.array(z.number().int().positive()).max(100).optional(),
+}).strict().superRefine((value, context) => {
+  if (value.supporting_user_ids?.includes(value.assigned_to_user_id)) {
+    context.addIssue({ code: "custom", path: ["supporting_user_ids"], message: "The primary employee cannot also be selected as a supporting employee." });
+  }
+  if (value.supporting_user_ids && new Set(value.supporting_user_ids).size !== value.supporting_user_ids.length) {
+    context.addIssue({ code: "custom", path: ["supporting_user_ids"], message: "An employee can only be assigned once." });
+  }
+});
 
 export const parseCreateCase = (value) => createCaseSchema.safeParse(value);
 export const parseUpdateCase = (value) => updateCaseSchema.safeParse(value);

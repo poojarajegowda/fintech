@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useOutletContext, useParams } from "react-router-dom";
 import axiosInstance from "../api/axiosInstance.js";
+import CaseTeamPicker from "../components/CaseTeamPicker.jsx";
 import SearchableSelect from "../components/SearchableSelect.jsx";
 import { caseRequestConfig } from "../utils/caseManagement.js";
 
@@ -21,6 +22,7 @@ export default function CaseForm() {
   const [form, setForm] = useState(freshForm);
   const [clients, setClients] = useState([]);
   const [members, setMembers] = useState([]);
+  const [supportingIds, setSupportingIds] = useState([]);
   const [loading, setLoading] = useState(editing);
   const [canManage, setCanManage] = useState(!editing);
   const [error, setError] = useState("");
@@ -32,18 +34,24 @@ export default function CaseForm() {
       axiosInstance.get("/clients", { ...caseRequestConfig(organizationId), params: { status: "ACTIVE", limit: 100 } }),
       axiosInstance.get(`/organizations/${encodeURIComponent(organizationId)}/members`),
       ...(editing ? [axiosInstance.get(`/cases/${encodeURIComponent(caseId)}`, caseRequestConfig(organizationId))] : []),
-    ]).then(([clientResponse, memberResponse, caseResponse]) => {
+      ...(editing ? [axiosInstance.get(`/cases/${encodeURIComponent(caseId)}/assignments`, caseRequestConfig(organizationId))] : []),
+    ]).then(([clientResponse, memberResponse, caseResponse, assignmentResponse]) => {
       if (!active) return;
       setClients(clientResponse.data.data || []);
-      setMembers((memberResponse.data.data || []).filter((member) => member.status === "active"));
+      const activeMembers = (memberResponse.data.data || []).filter((member) => member.status === "active");
+      setMembers(activeMembers);
       if (caseResponse) {
         const item = caseResponse.data.data;
+        const assignments = assignmentResponse?.data.data || [];
+        const primaryAssignment = assignments.find((assignment) => assignment.assignment_role === "PRIMARY");
         setCanManage(Boolean(item.can_manage) && item.status !== "ARCHIVED");
         setForm({
           case_title: item.case_title || "", case_type: item.case_type || "", assessment_year: item.assessment_year || "",
           authority: item.authority || "", authority_reference: item.authority_reference || "", current_stage: item.current_stage || "",
-          assigned_to_user_id: String(item.assigned_to_user_id || ""), priority: item.priority || "MEDIUM", description: item.description || "",
+          assigned_to_user_id: String(primaryAssignment?.user_id || item.assigned_to_user_id || ""), priority: item.priority || "MEDIUM", description: item.description || "",
         });
+        const activeMemberIds = new Set(activeMembers.map((member) => String(member.id)));
+        setSupportingIds(assignments.filter((assignment) => assignment.assignment_role === "SUPPORTING" && activeMemberIds.has(String(assignment.user_id))).map((assignment) => String(assignment.user_id)));
       }
     }).catch((requestError) => { if (active) setError(requestError.response?.data?.message || "Could not load the case form."); })
       .finally(() => { if (active) setLoading(false); });
@@ -61,9 +69,9 @@ export default function CaseForm() {
     const payload = editing ? {
       case_title: form.case_title, case_type: form.case_type, assessment_year: form.assessment_year, authority: form.authority,
       authority_reference: form.authority_reference, current_stage: form.current_stage,
-      assigned_to_user_id: Number(form.assigned_to_user_id), priority: form.priority, description: form.description,
+      assigned_to_user_id: Number(form.assigned_to_user_id), supporting_user_ids: supportingIds.map(Number), priority: form.priority, description: form.description,
     } : {
-      ...form, client_id: Number(form.client_id), assigned_to_user_id: Number(form.assigned_to_user_id),
+      ...form, client_id: Number(form.client_id), assigned_to_user_id: Number(form.assigned_to_user_id), supporting_user_ids: supportingIds.map(Number),
     };
     try {
       if (editing) await axiosInstance.put(`/cases/${encodeURIComponent(caseId)}`, payload, caseRequestConfig(organizationId));
@@ -80,6 +88,18 @@ export default function CaseForm() {
   const label = (text, name, control, required = false) => <div><label htmlFor={name} className="block text-sm font-medium text-slate-700">{text}{required && <span className="text-rose-500"> *</span>}</label>{control}</div>;
   const input = (name, props = {}) => <input id={name} name={name} value={form[name] ?? ""} onChange={update} required={props.required} placeholder={props.placeholder} className={fieldClass} />;
   const searchable = (name, options, placeholder, allowCustom = false) => <SearchableSelect id={name} label={name.replaceAll("_", " ")} value={form[name]} options={options} placeholder={placeholder} allowCustom={allowCustom} onChange={(value) => { setForm((current) => ({ ...current, [name]: value })); setError(""); }} />;
+  const changePrimary = (value) => {
+    const previousPrimary = form.assigned_to_user_id;
+    const previousPrimaryIsActive = members.some((member) => String(member.id) === String(previousPrimary));
+    setForm((current) => ({ ...current, assigned_to_user_id: value }));
+    setSupportingIds((current) => {
+      const withoutNewPrimary = current.filter((id) => id !== String(value));
+      return previousPrimary && previousPrimaryIsActive && previousPrimary !== String(value)
+        ? [...new Set([...withoutNewPrimary, previousPrimary])]
+        : withoutNewPrimary;
+    });
+    setError("");
+  };
   const backUrl = workspaceUrl(organizationId, editing ? `/${caseId}` : "");
   return <section className="mx-auto max-w-5xl">
     <Link to={backUrl} className="inline-flex items-center gap-2 text-sm font-medium text-slate-500 hover:text-indigo-700"><span aria-hidden="true">←</span> {editing ? "Back to case" : "Back to cases"}</Link>
@@ -97,10 +117,10 @@ export default function CaseForm() {
         {label("Current stage", "current_stage", searchable("current stage", stageOptions, "Select or enter a stage", true), true)}
       </div></section>
       <section className={sections}><div className="mb-5 border-b border-slate-100 pb-4"><h2 className="text-sm font-bold uppercase tracking-[0.12em]">Assignment and status</h2><p className="mt-1 text-xs text-slate-400">Choose an active organization member responsible for the matter.</p></div><div className="grid gap-5 sm:grid-cols-2">
-        {label("Assigned employee", "assigned_to_user_id", searchable("assigned employee", members.map((member) => ({ value: String(member.id), label: [member.first_name, member.last_name].filter(Boolean).join(" ") || member.email })), "Select an employee"), true)}
         {label("Priority", "priority", searchable("priority", priorityOptions, "Select priority"))}
         {!editing && label("Status", "status", searchable("status", statusOptions, "Select status"))}
       </div></section>
+      <CaseTeamPicker members={members} primaryId={form.assigned_to_user_id} supportingIds={supportingIds} onPrimaryChange={changePrimary} onSupportingChange={setSupportingIds} />
       <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end"><Link to={backUrl} className="rounded-xl border border-slate-200 px-5 py-3 text-center text-sm font-semibold text-slate-600 hover:bg-slate-50">Cancel</Link><button type="submit" disabled={saving} className="rounded-xl bg-indigo-600 px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-indigo-600/20 hover:bg-indigo-700 disabled:opacity-60">{saving ? "Saving…" : editing ? "Save changes" : "Create case"}</button></div>
     </form>
   </section>;
