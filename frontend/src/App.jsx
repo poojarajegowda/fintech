@@ -18,6 +18,9 @@ import CaseStageSettings from './pages/CaseStageSettings.jsx'
 import HearingsDashboard from './pages/HearingsDashboard.jsx'
 import HearingForm from './pages/HearingForm.jsx'
 import HearingDetails from './pages/HearingDetails.jsx'
+import TaskDashboard from './pages/TaskDashboard.jsx'
+import TaskForm from './pages/TaskForm.jsx'
+import TaskDetails from './pages/TaskDetails.jsx'
 
 
 function App() {
@@ -46,6 +49,14 @@ function App() {
           <Route path="hearings/:hearingId" element={<HearingDetails />} />
           <Route path=":caseId" element={<CaseDetails />} />
           <Route path=":caseId/edit" element={<CaseForm />} />
+        </Route>
+        <Route path="/tasks" element={<CaseManagement />}>
+          <Route index element={<TaskDashboard />} />
+          <Route path="board" element={<TaskDashboard board />} />
+          <Route path="my" element={<TaskDashboard mine />} />
+          <Route path="new" element={<TaskForm />} />
+          <Route path=":taskId/edit" element={<TaskForm />} />
+          <Route path=":taskId" element={<TaskDetails />} />
         </Route>
         <Route path="/accept-invitation" element={<AcceptInvitation />} />
         <Route path="/reset-password" element={<ResetPassword />} />

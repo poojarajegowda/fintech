@@ -11,6 +11,8 @@ import caseRouter from "./routes/caseRouter.js";
 import caseStageRouter from "./routes/caseStageRouter.js";
 import hearingRouter from "./routes/hearingRouter.js";
 import { startHearingReminderWorker } from "./services/hearingReminderWorker.js";
+import taskRouter from "./routes/taskRouter.js";
+import { startTaskReminderWorker } from "./services/taskReminderWorker.js";
 
 
 dotenv.config();
@@ -34,6 +36,7 @@ app.use("/clients", clientRouter);
 app.use("/cases", caseRouter);
 app.use("/case-stages", caseStageRouter);
 app.use("/hearings", hearingRouter);
+app.use("/tasks", taskRouter);
 
 
 
@@ -48,6 +51,7 @@ app.get("/",(req,res)=>{
     app.listen(PORT,()=>{
         console.log(`App started running on port ${PORT}`)
         startHearingReminderWorker();
+        startTaskReminderWorker();
     })
 
 
