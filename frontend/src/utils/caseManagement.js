@@ -1,5 +1,6 @@
 export const caseRequestConfig = (organizationId) => ({
   headers: { "X-Organization-Id": String(organizationId) },
+  params: { organization: String(organizationId) },
 });
 
 export const caseWorkspaceUrl = (organizationId, path = "") =>

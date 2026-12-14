@@ -1,7 +1,8 @@
 import pool from "../config/db.js";
 
 export const requireClientOrganization = async (req, res, next) => {
-  const organizationId = Number(req.get("x-organization-id"));
+  const requestedOrganization = req.get("x-organization-id") || req.query.organization;
+  const organizationId = Number(requestedOrganization);
   if (!Number.isSafeInteger(organizationId) || organizationId < 1) {
     return res.status(400).json({ message: "Select an organization to continue." });
   }
