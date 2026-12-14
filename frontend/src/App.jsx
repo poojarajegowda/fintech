@@ -21,6 +21,7 @@ import HearingDetails from './pages/HearingDetails.jsx'
 import TaskDashboard from './pages/TaskDashboard.jsx'
 import TaskForm from './pages/TaskForm.jsx'
 import TaskDetails from './pages/TaskDetails.jsx'
+import DocumentsDashboard from './pages/DocumentsDashboard.jsx'
 
 
 function App() {
@@ -57,6 +58,10 @@ function App() {
           <Route path="new" element={<TaskForm />} />
           <Route path=":taskId/edit" element={<TaskForm />} />
           <Route path=":taskId" element={<TaskDetails />} />
+        </Route>
+        <Route path="/documents" element={<CaseManagement />}>
+          <Route index element={<DocumentsDashboard />} />
+          <Route path="upload" element={<DocumentsDashboard />} />
         </Route>
         <Route path="/accept-invitation" element={<AcceptInvitation />} />
         <Route path="/reset-password" element={<ResetPassword />} />

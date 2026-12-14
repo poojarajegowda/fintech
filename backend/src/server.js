@@ -13,6 +13,8 @@ import hearingRouter from "./routes/hearingRouter.js";
 import { startHearingReminderWorker } from "./services/hearingReminderWorker.js";
 import taskRouter from "./routes/taskRouter.js";
 import { startTaskReminderWorker } from "./services/taskReminderWorker.js";
+import documentRouter from "./routes/documentRouter.js";
+import { startDocumentCleanupWorker } from "./services/documentCleanupWorker.js";
 
 
 dotenv.config();
@@ -37,6 +39,7 @@ app.use("/cases", caseRouter);
 app.use("/case-stages", caseStageRouter);
 app.use("/hearings", hearingRouter);
 app.use("/tasks", taskRouter);
+app.use("/documents", documentRouter);
 
 
 
@@ -52,6 +55,7 @@ app.get("/",(req,res)=>{
         console.log(`App started running on port ${PORT}`)
         startHearingReminderWorker();
         startTaskReminderWorker();
+        startDocumentCleanupWorker();
     })
 
 
