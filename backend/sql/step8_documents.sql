@@ -5,10 +5,29 @@ CREATE TABLE IF NOT EXISTS document_categories (
   is_active TINYINT NOT NULL DEFAULT 1,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
+  UNIQUE KEY uq_document_categories_org_id (organization_id, id),
   UNIQUE KEY uq_document_categories_org_name (organization_id, category_name),
   KEY idx_document_categories_org_active (organization_id, is_active),
   CONSTRAINT fk_document_categories_organization FOREIGN KEY (organization_id) REFERENCES organization (id) ON UPDATE CASCADE ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- CREATE TABLE IF NOT EXISTS does not change tables from a partially run migration.
+-- Ensure the composite target key exists before creating the organization-scoped FK.
+SET @category_id_key_exists = (
+  SELECT COUNT(*)
+  FROM information_schema.statistics
+  WHERE table_schema = DATABASE()
+    AND table_name = 'document_categories'
+    AND index_name = 'uq_document_categories_org_id'
+);
+SET @category_id_key_sql = IF(
+  @category_id_key_exists = 0,
+  'ALTER TABLE document_categories ADD UNIQUE KEY uq_document_categories_org_id (organization_id, id)',
+  'SELECT 1'
+);
+PREPARE category_id_key_statement FROM @category_id_key_sql;
+EXECUTE category_id_key_statement;
+DEALLOCATE PREPARE category_id_key_statement;
 
 CREATE TABLE IF NOT EXISTS documents (
   id INT NOT NULL AUTO_INCREMENT,
