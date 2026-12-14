@@ -62,7 +62,9 @@ const listFields = `
   cl.client_name,
   assigned.first_name AS assigned_first_name, assigned.last_name AS assigned_last_name,
   (SELECT COUNT(*) FROM case_assignments ca WHERE ca.organization_id = c.organization_id AND ca.case_id = c.id AND ca.is_active = 1) AS team_count,
-  NULL AS next_hearing_date`;
+  (SELECT DATE_FORMAT(MIN(h.hearing_datetime), '%Y-%m-%dT%H:%i:%s.000Z')
+   FROM hearings h WHERE h.organization_id = c.organization_id AND h.case_id = c.id
+     AND h.status = 'SCHEDULED' AND h.hearing_datetime >= UTC_TIMESTAMP()) AS next_hearing_date`;
 
 const caseJoins = `
   FROM cases c

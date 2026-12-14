@@ -15,6 +15,9 @@ import CaseList from './pages/CaseList.jsx'
 import CaseForm from './pages/CaseForm.jsx'
 import CaseDetails from './pages/CaseDetails.jsx'
 import CaseStageSettings from './pages/CaseStageSettings.jsx'
+import HearingsDashboard from './pages/HearingsDashboard.jsx'
+import HearingForm from './pages/HearingForm.jsx'
+import HearingDetails from './pages/HearingDetails.jsx'
 
 
 function App() {
@@ -38,6 +41,9 @@ function App() {
           <Route path="new" element={<CaseForm />} />
           <Route path="my" element={<CaseList mine />} />
           <Route path="stages" element={<CaseStageSettings />} />
+          <Route path="hearings" element={<HearingsDashboard />} />
+          <Route path="hearings/new" element={<HearingForm />} />
+          <Route path="hearings/:hearingId" element={<HearingDetails />} />
           <Route path=":caseId" element={<CaseDetails />} />
           <Route path=":caseId/edit" element={<CaseForm />} />
         </Route>
