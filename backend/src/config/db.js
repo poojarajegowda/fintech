@@ -16,4 +16,10 @@ const pool = mysql.createPool({
   queueLimit: 0
 });
 
+pool.on("connection", (connection) => {
+  connection.query("SET time_zone = '+00:00'", (error) => {
+    if (error) console.error("Could not set database session timezone to UTC:", error.message);
+  });
+});
+
 export default pool;
