@@ -3,6 +3,7 @@ import transporter from "../config/email.js";
 import { generateVerificationToken, hashVerificationToken } from "../utils/token.js";
 
 const INVITATION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+const DOCUMENT_CATEGORIES = ["Notices", "Orders", "Submissions", "Financial Documents", "Power of Attorney", "Client Correspondence", "Additional Information", "Others"];
 const APP_URL = (process.env.FRONTEND_URL || "http://localhost:5173").replace(/\/$/, "");
 
 const escapeHtml = (value) => value.replace(/[&<>"']/g, (character) => ({
@@ -41,6 +42,11 @@ export const createOrganization = async (req, res) => {
     const [organizationResult] = await connection.query(
       "INSERT INTO organization (name, created_by_user_id) VALUES (?, ?)",
       [name, req.loggedInUser.id],
+    );
+    await connection.query(
+      `INSERT INTO document_categories (organization_id, category_name)
+       VALUES ${DOCUMENT_CATEGORIES.map(() => "(?, ?)").join(", ")}`,
+      DOCUMENT_CATEGORIES.flatMap((categoryName) => [organizationResult.insertId, categoryName]),
     );
     const [owners] = await connection.query(
       "SELECT LOWER(email) AS email FROM `user` WHERE id = ? LIMIT 1",
