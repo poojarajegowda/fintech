@@ -107,23 +107,29 @@ export default function CaseDetails() {
     return () => { active = false; };
   }, [caseId, organizationId]);
 
-  const refreshTimeline = async () => {
+  const refreshTimeline = async (stageOverride = null) => {
     const [caseResponse, stageResponse, statusResponse] = await Promise.all([
       axiosInstance.get(`/cases/${encodeURIComponent(caseId)}`, caseRequestConfig(organizationId)),
       axiosInstance.get(`/cases/${encodeURIComponent(caseId)}/stage-history`, caseRequestConfig(organizationId)),
       axiosInstance.get(`/cases/${encodeURIComponent(caseId)}/status-history`, caseRequestConfig(organizationId)),
     ]);
-    const { data: stagesResponse } = await axiosInstance.get("/case-stages", { ...caseRequestConfig(organizationId), params: { case_type: caseResponse.data.data.case_type } });
-    setItem(caseResponse.data.data); setStageHistory(stageResponse.data.data || []); setStatusHistory(statusResponse.data.data || []); setStages(stagesResponse.data.data || []);
+    setItem({ ...caseResponse.data.data, ...stageOverride });
+    setStageHistory(stageResponse.data.data || []);
+    setStatusHistory(statusResponse.data.data || []);
   };
 
   const submitStageUpdate = async (event) => {
     event.preventDefault(); setBusy(true); setError(""); setNotice("");
     try {
-      await axiosInstance.patch(`/cases/${encodeURIComponent(caseId)}/stage`, {
+      const { data } = await axiosInstance.patch(`/cases/${encodeURIComponent(caseId)}/stage`, {
         stage_id: Number(nextStageId), remarks: stageRemarks,
       }, caseRequestConfig(organizationId));
-      await refreshTimeline(); setStageDialog(false); setStageRemarks(""); setNextStageId("");
+      const updatedStage = {
+        current_stage_id: data.data.stage_id,
+        current_stage: data.data.stage_name,
+      };
+      setItem((current) => ({ ...current, ...updatedStage }));
+      await refreshTimeline(updatedStage); setStageDialog(false); setStageRemarks(""); setNextStageId("");
       setNotice("Case stage updated and recorded in its history.");
     } catch (requestError) { setError(requestError.response?.data?.message || "Could not update the case stage."); }
     finally { setBusy(false); }
