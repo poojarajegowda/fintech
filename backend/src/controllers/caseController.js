@@ -1,3 +1,4 @@
+import { enqueueNotification } from "../services/notificationEvents.js";
 import pool from "../config/db.js";
 import { parseCreateCase, parseUpdateCase } from "../validations/caseValidation.js";
 import { createInitialCaseAssignments, setPrimaryAssignment, syncSupportingAssignments } from "../services/caseAssignmentService.js";
@@ -33,6 +34,9 @@ const logCaseActivity = async (connection, { organizationId, caseId, userId, act
      VALUES (?, ?, ?, ?, ?)`,
     [organizationId, caseId, userId, action, details ? JSON.stringify(details) : null],
   );
+  if(action==="STAGE_CHANGED" || action==="STATUS_CHANGED" && ["CLOSED","ACTIVE"].includes(details?.to)) {
+    await enqueueNotification(connection,{orgId:organizationId,type:action==="STAGE_CHANGED"?"CASE_STAGE_CHANGED":"CASE_STATUS_CHANGED",entityId:caseId,caseId,actorId:userId,value:details?.to||null});
+  }
 };
 
 const verifyClientAndAssignee = async (connection, organizationId, clientId, assignedToUserId) => {

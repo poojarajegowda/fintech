@@ -1,3 +1,4 @@
+import { enqueueNotification } from "../services/notificationEvents.js";
 import pool from "../config/db.js";
 import transporter from "../config/email.js";
 
@@ -22,7 +23,10 @@ const access=async(db,org,tid)=>{
 };
 const visible=(o,t)=>admin(o.role)||String(t.assigned_to)===String(o.userId)||String(t.created_by)===String(o.userId)||t.case_assigned;
 const manage=(o,t)=>admin(o.role)||String(t.created_by)===String(o.userId)||t.case_assigned;
-const addHistory=async(db,o,t,action,oldV,newV,u)=>db.query("INSERT INTO task_history(organization_id,task_id,action,old_values,new_values,changed_by) VALUES(?,?,?,?,?,?)",[o,t,action,oldV?JSON.stringify(oldV):null,newV?JSON.stringify(newV):null,u]);
+const addHistory=async(db,o,t,action,oldV,newV,u)=>{
+ await db.query("INSERT INTO task_history(organization_id,task_id,action,old_values,new_values,changed_by) VALUES(?,?,?,?,?,?)",[o,t,action,oldV?JSON.stringify(oldV):null,newV?JSON.stringify(newV):null,u]);
+ if(action==="CREATED" || action==="REASSIGNED") await enqueueNotification(db,{orgId:o,type:"TASK_ASSIGNED",entityId:t,actorId:u,recipientId:newV?.assigned_to||null});
+ };
 const member=async(db,o,u)=>{const [r]=await db.query("SELECT user_id FROM organization_member WHERE organization_id=? AND user_id=? AND status='active' LIMIT 1",[o,u]);return r.length>0;};
 const reminder=async(db,{org,task,user,due,minutes})=>{if(!minutes)return;const d=new Date(String(due).replace(" ","T")+(String(due).endsWith("Z")?"":"Z"));const when=new Date(Math.max(Date.now(),d.getTime()-minutes*60000));await db.query("INSERT INTO task_reminders(organization_id,task_id,user_id,remind_at,status) VALUES(?,?,?,?,'PENDING')",[org,task,user,when.toISOString().slice(0,19).replace("T"," ")]);};
 const parse=(b)=>{

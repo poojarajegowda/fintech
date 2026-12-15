@@ -1,3 +1,4 @@
+import { enqueueNotification } from "./notificationEvents.js";
 export class CaseAssignmentError extends Error {
   constructor(status, message) {
     super(message);
@@ -30,6 +31,9 @@ const logAssignmentHistory = async (connection, {
      VALUES (?, ?, ?, ?, ?, ?, ?)`,
     [organizationId, caseId, userId, action, oldRole, newRole, changedBy],
   );
+  if(action==="ASSIGNED" || action==="ROLE_CHANGED" && newRole==="PRIMARY") {
+    await enqueueNotification(connection,{orgId:organizationId,type:"CASE_ASSIGNED",entityId:caseId,caseId,actorId:changedBy,recipientId:userId});
+  }
 };
 
 const findActiveAssignment = async (connection, organizationId, caseId, userId) => {

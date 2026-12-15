@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import NotificationBell from "../components/NotificationBell.jsx";
 import axiosInstance from "../api/axiosInstance.js";
 
 const Icon = ({ children }) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5" aria-hidden="true">{children}</svg>;
@@ -13,6 +14,8 @@ const links = [
   ["Quotations", <Icon><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 13h8M8 17h5" /></Icon>, "/quotations", true],
   ["Invoices", <Icon><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6" /></Icon>, "/invoices", true],
   ["Engagements", <Icon><path d="M3 12l4-4 4 2 4-3 6 5-5 6-4 2-6-4zM7 8l3-3 4 1 3-2 4 4" /></Icon>, "/engagements", true],
+  ["Notifications", <Icon><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" /></Icon>, "/notifications", true],
+  ["Activity log", <Icon><path d="M3 12h4l3-8 4 16 3-8h4" /></Icon>, "/activity", true],
   ["Documents", <Icon><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6" /></Icon>],
   ["Settings", <Icon><circle cx="12" cy="12" r="3" /><path d="M19 13.5v-3l-2-.5-1-1.7.5-2-2.6-1.5-1.4 1.5h-2L9 4.8 6.4 6.3l.5 2-1 1.7-2 .5v3l2 .5 1 1.7-.5 2L9 19.7l1.5-1.5h2l1.4 1.5 2.6-1.5-.5-2 1-1.7z" /></Icon>],
 ];
@@ -55,7 +58,7 @@ export default function CaseManagement() {
       }}>{icon}<span className="hidden sm:inline">{label}</span></NavLink> : path ? <Link key={label} to={`${path}?organization=${organizationId}`} className={idleClass}>{icon}<span className="hidden sm:inline">{label}</span></Link> : <button key={label} title={`${label} workspace is coming soon`} disabled className={`${idleClass} w-full cursor-not-allowed text-slate-500`}>{icon}<span className="hidden sm:inline">{label}</span></button>)}</nav>
       <div className="mt-auto hidden rounded-2xl border border-white/10 bg-white/[0.06] p-4 sm:block"><p className="text-sm font-semibold">Case workspace</p><p className="mt-1 text-xs leading-5 text-slate-400">Track matters, ownership and progress in one place.</p></div>
     </aside>
-    <main className="min-w-0 flex-1"><header className="flex min-h-[76px] items-center justify-between border-b border-indigo-100/70 bg-white/75 px-5 sm:px-8"><div><p className="text-xs font-medium text-slate-400">{organization?.name || "Firm workspace"}</p><p className="mt-1 text-sm font-semibold text-slate-700">{location.pathname.startsWith("/tasks") ? "Task management" : "Case management"}</p></div><div className="text-right"><span className="block text-sm font-semibold text-slate-700">{user?.full_name || "Your account"}</span><span className="text-xs text-slate-400">Organization team</span></div></header>
+    <main className="min-w-0 flex-1"><header className="flex min-h-[76px] items-center justify-between border-b border-indigo-100/70 bg-white/75 px-5 sm:px-8"><div><p className="text-xs font-medium text-slate-400">{organization?.name || "Firm workspace"}</p><p className="mt-1 text-sm font-semibold text-slate-700">{location.pathname.startsWith("/tasks") ? "Task management" : "Case management"}</p></div><div className="flex items-center gap-4"><NotificationBell organizationId={organizationId} /><div className="text-right"><span className="block text-sm font-semibold text-slate-700">{user?.full_name || "Your account"}</span><span className="text-xs text-slate-400">Organization team</span></div></div></header>
       <div className="mx-auto max-w-[1500px] px-4 py-6 sm:px-7 lg:px-10 lg:py-8">{error && <p role="alert" className="mb-4 rounded-xl bg-rose-50 p-4 text-sm text-rose-700">{error}</p>}{loading ? <div className="rounded-2xl bg-white p-8 text-center text-sm text-slate-500">Loading your case workspace…</div> : organization ? <Outlet context={context} /> : <section className="mx-auto mt-10 max-w-xl rounded-2xl border border-slate-200 bg-white p-8 text-center"><h1 className="text-xl font-semibold">Create an organization first</h1><p className="mt-2 text-sm text-slate-500">Cases belong to an organization. Create one or ask an owner to invite you.</p><Link to="/organizations" className="mt-5 inline-flex rounded-xl bg-indigo-600 px-4 py-3 text-sm font-semibold text-white">Manage organizations</Link></section>}</div>
     </main>
   </div>;

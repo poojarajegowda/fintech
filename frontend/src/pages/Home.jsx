@@ -1,3 +1,4 @@
+import NotificationBell from "../components/NotificationBell.jsx";
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import axiosInstance from "../api/axiosInstance.js";
@@ -14,6 +15,7 @@ const Home = () => {
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [logoutError, setLogoutError] = useState("");
   const [user, setUser] = useState("");
+  const [organizationId, setOrganizationId] = useState("");
   const navigate = useNavigate();
 
 
@@ -24,6 +26,8 @@ const Home = () => {
         const response = await axiosInstance.get("/auth/me");
         console.log(response)
         setUser(response.data.data);
+        const orgs = await axiosInstance.get("/organizations");
+        setOrganizationId(orgs.data.data?.[0]?.id || "");
       } catch (error) {
         if (error.response?.status === 401) {
           navigate("/login", { replace: true });
@@ -58,7 +62,7 @@ const Home = () => {
             <span className="flex h-10 w-10 items-center justify-center rounded-[14px] bg-[#172554] text-sm font-black text-cyan-300 shadow-lg shadow-blue-950/15">F</span>
             <span className="text-lg font-bold tracking-tight">Fintech<span className="text-indigo-600">.</span></span>
           </a>
-          <button
+          <div className="flex items-center gap-3"><NotificationBell organizationId={organizationId} /><button
             type="button"
             onClick={handleLogout}
             disabled={isLoggingOut}
@@ -68,7 +72,7 @@ const Home = () => {
           >
             <Icon><path d="M10 17l5-5-5-5M15 12H3" /><path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6" /></Icon>
             <span className="hidden sm:inline">{isLoggingOut ? "Signing out…" : "Sign out"}</span>
-          </button>
+          </button></div>
         </header>
 
         <section className="mt-10">

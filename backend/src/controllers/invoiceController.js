@@ -1,3 +1,4 @@
+import { enqueueNotification } from "../services/notificationEvents.js";
 import pool from "../config/db.js";
 import transporter from "../config/email.js";
 import { decryptTaxIdentifier } from "../utils/clientTaxCrypto.js";
@@ -36,10 +37,15 @@ const transaction = async (res, fn) => {
   } catch(e) { if(db) await db.rollback(); return errorResponse(res,e); }
   finally { db?.release(); }
 };
-const audit = (db, invoiceId, action, user, oldValue=null, newValue=null) => db.query(
+const audit = async (db, invoiceId, action, user, oldValue=null, newValue=null) => { await db.query(
   "INSERT INTO invoice_activity_logs(invoice_id,action,old_values,new_values,performed_by) VALUES(?,?,?,?,?)",
   [invoiceId,action,oldValue ? JSON.stringify(oldValue) : null,newValue ? JSON.stringify(newValue) : null,user]
 );
+ if(action==="PAYMENT_RECORDED") {
+   const [[inv]]=await db.query("SELECT organization_id,case_id FROM invoices WHERE id=?",[invoiceId]);
+   await enqueueNotification(db,{orgId:inv.organization_id,type:"PAYMENT_RECORDED",entityId:invoiceId,caseId:inv.case_id,actorId:user});
+ }
+};
 const selectInvoice = async (db,org,invoiceId,lock=false) => {
   if (!id(invoiceId)) reject(400,"Invalid invoice.");
   const [rows]=await db.query(

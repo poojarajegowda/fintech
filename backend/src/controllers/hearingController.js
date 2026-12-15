@@ -1,3 +1,4 @@
+import { enqueueNotification } from "../services/notificationEvents.js";
 import pool from "../config/db.js";
 import transporter from "../config/email.js";
 
@@ -96,6 +97,9 @@ const addHistory = async (connection, organizationId, hearingId, action, oldValu
      VALUES (?, ?, ?, ?, ?, ?, ?)`,
     [organizationId, hearingId, action, oldValues ? JSON.stringify(oldValues) : null, newValues ? JSON.stringify(newValues) : null, remarks || null, changedBy],
   );
+  if(action==="CREATED" || action==="RESCHEDULED") await enqueueNotification(connection,{
+    orgId:organizationId,type:action==="CREATED"?"HEARING_SCHEDULED":"HEARING_RESCHEDULED",entityId:hearingId,actorId:changedBy
+  });
 };
 
 const writeReminder = async (connection, { organizationId, hearingId, userId, hearingDate, reminderMinutes }) => {
