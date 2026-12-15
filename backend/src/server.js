@@ -13,6 +13,7 @@ import hearingRouter from "./routes/hearingRouter.js";
 import { startHearingReminderWorker } from "./services/hearingReminderWorker.js";
 import taskRouter from "./routes/taskRouter.js";
 import { startTaskReminderWorker } from "./services/taskReminderWorker.js";
+import { approvalRouter, quotationRouter, engagementRouter } from "./routes/quotationRouter.js";
 
 
 dotenv.config();
@@ -37,6 +38,9 @@ app.use("/cases", caseRouter);
 app.use("/case-stages", caseStageRouter);
 app.use("/hearings", hearingRouter);
 app.use("/tasks", taskRouter);
+app.use("/quotations/approval", approvalRouter);
+app.use("/quotations", quotationRouter);
+app.use("/engagements", engagementRouter);
 
 
 
