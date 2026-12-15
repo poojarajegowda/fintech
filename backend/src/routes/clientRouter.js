@@ -10,11 +10,14 @@ import {
 import { authMiddleware } from "../middleware/authMiddleware.js";
 import { requireClientOrganization } from "../middleware/clientOrganizationAccess.js";
 
+import { clientInvoices, requireFinance } from "../controllers/invoiceController.js";
+
 const clientRouter = express.Router();
 
 clientRouter.use(authMiddleware, requireClientOrganization);
 clientRouter.get("/", listClients);
 clientRouter.post("/", createClient);
+clientRouter.get("/:id/invoices", requireFinance, clientInvoices);
 clientRouter.get("/:id", getClient);
 clientRouter.put("/:id", updateClient);
 clientRouter.patch("/:id/archive", archiveClient);

@@ -13,6 +13,8 @@ import hearingRouter from "./routes/hearingRouter.js";
 import { startHearingReminderWorker } from "./services/hearingReminderWorker.js";
 import taskRouter from "./routes/taskRouter.js";
 import { startTaskReminderWorker } from "./services/taskReminderWorker.js";
+import { invoiceRouter } from "./routes/invoiceRouter.js";
+import { startInvoiceReminderWorker } from "./services/invoiceReminderWorker.js";
 import { approvalRouter, quotationRouter, engagementRouter } from "./routes/quotationRouter.js";
 
 
@@ -38,6 +40,12 @@ app.use("/cases", caseRouter);
 app.use("/case-stages", caseStageRouter);
 app.use("/hearings", hearingRouter);
 app.use("/tasks", taskRouter);
+app.use("/invoices", invoiceRouter);
+import { reversePayment } from "./controllers/invoiceController.js";
+import { requireFinance } from "./controllers/invoiceController.js";
+import { authMiddleware } from "./middleware/authMiddleware.js";
+import { requireClientOrganization } from "./middleware/clientOrganizationAccess.js";
+app.post("/payments/:id/reverse", authMiddleware, requireClientOrganization, requireFinance, reversePayment);
 app.use("/quotations/approval", approvalRouter);
 app.use("/quotations", quotationRouter);
 app.use("/engagements", engagementRouter);
@@ -56,6 +64,7 @@ app.get("/",(req,res)=>{
         console.log(`App started running on port ${PORT}`)
         startHearingReminderWorker();
         startTaskReminderWorker();
+        startInvoiceReminderWorker();
     })
 
 
