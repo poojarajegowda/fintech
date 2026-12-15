@@ -11,6 +11,7 @@ const links = [
   ["Hearings", <Icon><rect x="3" y="4" width="18" height="17" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></Icon>, "/cases/hearings", true],
   ["Tasks", <Icon><path d="m9 11 3 3L22 4M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" /></Icon>, "/tasks", true],
   ["Quotations", <Icon><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 13h8M8 17h5" /></Icon>, "/quotations", true],
+  ["Invoices", <Icon><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6" /></Icon>, "/invoices", true],
   ["Engagements", <Icon><path d="M3 12l4-4 4 2 4-3 6 5-5 6-4 2-6-4zM7 8l3-3 4 1 3-2 4 4" /></Icon>, "/engagements", true],
   ["Documents", <Icon><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6" /></Icon>],
   ["Settings", <Icon><circle cx="12" cy="12" r="3" /><path d="M19 13.5v-3l-2-.5-1-1.7.5-2-2.6-1.5-1.4 1.5h-2L9 4.8 6.4 6.3l.5 2-1 1.7-2 .5v3l2 .5 1 1.7-.5 2L9 19.7l1.5-1.5h2l1.4 1.5 2.6-1.5-.5-2 1-1.7z" /></Icon>],

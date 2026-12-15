@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation, useOutletContext, useParams } from "react-router-dom";
 import axiosInstance from "../api/axiosInstance.js";
+import { BillingPanel } from "./InvoiceWorkspace.jsx";
 import FeedbackToast from "../components/FeedbackToast.jsx";
 import { clientRequestConfig, formatClientDate } from "../utils/clientManagement.js";
 
@@ -152,7 +153,7 @@ const ClientDetails = () => {
           {activeTab === "Cases" && <EmptyTab title="No cases linked" text="Tax cases and compliance matters will appear here when the cases workspace is available." />}
           {activeTab === "Documents" && <EmptyTab title="No documents yet" text="Documents uploaded for this client will be organized here when document management is connected." />}
           {activeTab === "Quotations" && <EmptyTab title="No quotations yet" text="Client quotations will be available here when the fees workspace is connected." />}
-          {activeTab === "Invoices" && <EmptyTab title="No invoices yet" text="Invoices and payment status will be available here when billing is connected." />}
+          {activeTab === "Invoices" && <BillingPanel organizationId={organizationId} clientId={clientId} />}
           {activeTab === "Activity" && (
             client.activity?.length ? (
               <ol className="space-y-0">

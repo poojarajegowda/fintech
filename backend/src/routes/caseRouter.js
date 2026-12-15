@@ -24,6 +24,8 @@ import { createHearing, listCaseHearings } from "../controllers/hearingControlle
 import { listCaseTasks } from "../controllers/taskController.js";
 import { listCaseQuotations } from "../controllers/quotationController.js";
 
+import { caseInvoices, requireFinance } from "../controllers/invoiceController.js";
+
 const caseRouter = express.Router();
 
 caseRouter.use(authMiddleware, requireClientOrganization);
@@ -38,6 +40,7 @@ caseRouter.delete("/:id/assignments/:assignmentId", deleteCaseAssignment);
 caseRouter.get("/:id/hearings", listCaseHearings);
 caseRouter.post("/:id/hearings", createHearing);
 caseRouter.get("/:id/tasks", listCaseTasks);
+caseRouter.get("/:id/invoices", requireFinance, caseInvoices);
 caseRouter.get("/:id/quotations", listCaseQuotations);
 caseRouter.get("/:id", getCase);
 caseRouter.patch("/:id/stage", updateCaseStage);

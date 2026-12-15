@@ -6,6 +6,8 @@ import {
   getVersions, verifyApproval, respondToApproval, createEngagement, listEngagements, updateEngagementAuthorization, cancelQuotation,
 } from "../controllers/quotationController.js";
 
+import { fromQuotation, requireFinance } from "../controllers/invoiceController.js";
+
 export const approvalRouter = express.Router();
 approvalRouter.post("/verify", verifyApproval);
 approvalRouter.post("/respond", respondToApproval);
@@ -14,6 +16,7 @@ export const quotationRouter = express.Router();
 quotationRouter.use(authMiddleware, requireClientOrganization);
 quotationRouter.get("/", (req,res)=>listQuotations(req,res));
 quotationRouter.post("/", createQuotation);
+quotationRouter.post("/:id/invoices", requireFinance, fromQuotation);
 quotationRouter.get("/:id", getQuotation);
 quotationRouter.put("/:id", editQuotation);
 quotationRouter.post("/:id/send", sendQuotation);
