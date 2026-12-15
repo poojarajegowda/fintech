@@ -1,3 +1,7 @@
+import { createServer } from "node:http";
+import { attachNotificationSocket } from "./services/notificationSocket.js";
+import { startNotificationWorker } from "./services/notificationWorker.js";
+import { notificationRouter, preferencesRouter, activityRouter } from "./routes/notificationRouter.js";
 import express from "express"
 import dotenv from "dotenv"
 import authRouter from "./routes/authRouter.js";
@@ -10,9 +14,7 @@ import clientRouter from "./routes/clientRouter.js";
 import caseRouter from "./routes/caseRouter.js";
 import caseStageRouter from "./routes/caseStageRouter.js";
 import hearingRouter from "./routes/hearingRouter.js";
-import { startHearingReminderWorker } from "./services/hearingReminderWorker.js";
 import taskRouter from "./routes/taskRouter.js";
-import { startTaskReminderWorker } from "./services/taskReminderWorker.js";
 import { invoiceRouter } from "./routes/invoiceRouter.js";
 import { startInvoiceReminderWorker } from "./services/invoiceReminderWorker.js";
 import { approvalRouter, quotationRouter, engagementRouter } from "./routes/quotationRouter.js";
@@ -40,6 +42,9 @@ app.use("/cases", caseRouter);
 app.use("/case-stages", caseStageRouter);
 app.use("/hearings", hearingRouter);
 app.use("/tasks", taskRouter);
+app.use("/notifications", notificationRouter);
+app.use("/notification-preferences", preferencesRouter);
+app.use("/activity", activityRouter);
 app.use("/invoices", invoiceRouter);
 import { reversePayment } from "./controllers/invoiceController.js";
 import { requireFinance } from "./controllers/invoiceController.js";
@@ -60,10 +65,12 @@ app.get("/",(req,res)=>{
 
     const PORT= process.env.PORT || 3000;
 
-    app.listen(PORT,()=>{
+    const server = createServer(app);
+    const io = attachNotificationSocket(server);
+    app.set("notificationIo",io);
+    server.listen(PORT,()=>{
         console.log(`App started running on port ${PORT}`)
-        startHearingReminderWorker();
-        startTaskReminderWorker();
+        startNotificationWorker(io);
         startInvoiceReminderWorker();
     })
 

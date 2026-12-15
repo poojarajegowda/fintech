@@ -1,3 +1,4 @@
+import { enqueueNotification } from "../services/notificationEvents.js";
 import { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import pool from "../config/db.js";
 import transporter from "../config/email.js";
@@ -206,7 +207,7 @@ export const cancelQuotation=async(req,res)=>{
 
 const approvalRecord=async(db,raw,lock=false)=>{
   if(typeof raw!=="string"||!/^([a-f0-9]{64})$/.test(raw))return null;
-  const [rows]=await db.query(`SELECT a.*,q.id quotation_id,q.quotation_number,q.organization_id,q.current_version_id,q.status quotation_status,
+  const [rows]=await db.query(`SELECT a.*,q.id quotation_id,q.case_id,q.quotation_number,q.organization_id,q.current_version_id,q.status quotation_status,
     cl.client_name,o.name organization_name FROM quotation_approvals a JOIN quotation_versions v ON v.id=a.quotation_version_id
     JOIN quotations q ON q.id=v.quotation_id JOIN clients cl ON cl.id=a.client_id AND cl.organization_id=q.organization_id
     JOIN organization o ON o.id=q.organization_id WHERE a.approval_token_hash=? AND a.token_expires_at>UTC_TIMESTAMP()
@@ -248,6 +249,7 @@ export const respondToApproval=async(req,res)=>{
     await db.query("UPDATE quotation_approvals SET approval_status=?,remarks=?,responded_at=UTC_TIMESTAMP(),session_token_hash=NULL WHERE id=?",[decision,remarks,a.id]);
     await db.query("UPDATE quotation_versions SET status=? WHERE id=?",[decision,a.quotation_version_id]);
     await db.query("UPDATE quotations SET status=? WHERE id=?",[decision,a.quotation_id]);
+    await enqueueNotification(db,{orgId:a.organization_id,type:"QUOTATION_RESPONSE",entityId:a.quotation_id,caseId:a.case_id||null,value:decision});
     await db.commit();return res.json({message:"Your response has been recorded."});
   }catch(error){if(db)await db.rollback();return errorResponse(res,error);}finally{db?.release();}
 };

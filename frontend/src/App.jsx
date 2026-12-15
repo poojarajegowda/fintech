@@ -23,6 +23,7 @@ import TaskForm from './pages/TaskForm.jsx'
 import TaskDetails from './pages/TaskDetails.jsx'
 import { QuotationsOverview, QuotationForm, QuotationDetails, EngagementsPage } from './pages/QuotationWorkspace.jsx'
 import { InvoicesOverview, InvoiceForm, InvoiceDetails } from "./pages/InvoiceWorkspace.jsx"
+import { NotificationsPage, NotificationPreferences, OrganisationActivity } from "./pages/NotificationWorkspace.jsx"
 import QuotationApproval from './pages/QuotationApproval.jsx'
 
 
@@ -67,6 +68,11 @@ function App() {
           <Route path=":id/edit" element={<QuotationForm mode="edit" />} />
           <Route path=":id/revision" element={<QuotationForm mode="revision" />} />
           <Route path=":id" element={<QuotationDetails />} />
+        </Route>
+        <Route element={<CaseManagement />}>
+          <Route path="/notifications" element={<NotificationsPage />} />
+          <Route path="/notification-preferences" element={<NotificationPreferences />} />
+          <Route path="/activity" element={<OrganisationActivity />} />
         </Route>
         <Route path="/invoices" element={<CaseManagement />}>
           <Route index element={<InvoicesOverview />} />

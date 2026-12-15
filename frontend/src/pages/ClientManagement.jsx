@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, NavLink, Outlet, useNavigate, useSearchParams } from "react-router-dom";
 import axiosInstance from "../api/axiosInstance.js";
+import NotificationBell from "../components/NotificationBell.jsx";
 import FeedbackToast from "../components/FeedbackToast.jsx";
 
 const Icon = ({ children, className = "h-5 w-5" }) => (
@@ -129,6 +130,7 @@ const ClientManagement = () => {
             <p className="mt-1 text-sm font-semibold text-slate-700">Client management</p>
           </div>
           <div className="flex items-center gap-3">
+            <NotificationBell organizationId={organizationId} />
             <span className="hidden text-right sm:block">
               <span className="block text-sm font-semibold text-slate-700">{user?.full_name || "Your account"}</span>
               <span className="block text-xs text-slate-400">Organization team</span>

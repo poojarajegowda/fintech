@@ -1,0 +1,15 @@
+import express from "express";
+import { authMiddleware } from "../middleware/authMiddleware.js";
+import { requireClientOrganization } from "../middleware/clientOrganizationAccess.js";
+import { listNotifications,unreadCount,markRead,markAllRead,getPreferences,updatePreferences,listActivity } from "../controllers/notificationController.js";
+export const notificationRouter=express.Router();
+export const preferencesRouter=express.Router();
+export const activityRouter=express.Router();
+for(const router of [notificationRouter,preferencesRouter,activityRouter])router.use(authMiddleware,requireClientOrganization);
+notificationRouter.get("/",listNotifications);
+notificationRouter.get("/unread-count",unreadCount);
+notificationRouter.patch("/read-all",markAllRead);
+notificationRouter.patch("/:id/read",markRead);
+preferencesRouter.get("/",getPreferences);
+preferencesRouter.put("/",updatePreferences);
+activityRouter.get("/",(req,res)=>listActivity(req,res));

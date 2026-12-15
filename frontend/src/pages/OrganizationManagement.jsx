@@ -1,3 +1,4 @@
+import NotificationBell from "../components/NotificationBell.jsx";
 import { useEffect, useState } from "react";
 import { Link, NavLink, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import axiosInstance from "../api/axiosInstance.js";
@@ -177,7 +178,8 @@ const OrganizationManagement = () => {
           </div>
           {organizations.length > 0 && <label className="relative hidden min-w-0 max-w-sm flex-1 md:block"><span className="sr-only">Search organization members</span><Icon className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 4 4" /></Icon><input type="search" value={dashboardSearch} onChange={(event) => setDashboardSearch(event.target.value)} placeholder="Search..." className="w-full rounded-lg border border-slate-200 bg-white py-2 pl-9 pr-3 text-sm outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10" /></label>}
           <div className="flex items-center gap-3">
-            {organizations.length > 0 && <button type="button" onClick={() => setDashboardTab("invitations")} aria-label="View invitations" className="relative rounded-lg p-2 text-slate-500 hover:bg-white hover:text-indigo-600"><Icon><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" /></Icon></button>}
+            <NotificationBell organizationId={selectedOrganization?.id} />
+            {organizations.length > 0 && <button type="button" onClick={() => setDashboardTab("invitations")} aria-label="View invitations" className="relative rounded-lg p-2 text-slate-500 hover:bg-white hover:text-indigo-600"><Icon><path d="M3 6h18v12H3zM3 7l9 7 9-7" /></Icon></button>}
             <span className="hidden text-right sm:block">
               <span className="block text-sm font-semibold text-slate-700">{user?.full_name || user?.first_name || "Your account"}</span>
               <span className="block text-xs capitalize text-slate-400">{selectedOrganization?.role || "Firm owner"}</span>
