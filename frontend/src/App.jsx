@@ -21,6 +21,8 @@ import HearingDetails from './pages/HearingDetails.jsx'
 import TaskDashboard from './pages/TaskDashboard.jsx'
 import TaskForm from './pages/TaskForm.jsx'
 import TaskDetails from './pages/TaskDetails.jsx'
+import { QuotationsOverview, QuotationForm, QuotationDetails, EngagementsPage } from './pages/QuotationWorkspace.jsx'
+import QuotationApproval from './pages/QuotationApproval.jsx'
 
 
 function App() {
@@ -58,6 +60,17 @@ function App() {
           <Route path=":taskId/edit" element={<TaskForm />} />
           <Route path=":taskId" element={<TaskDetails />} />
         </Route>
+        <Route path="/quotations" element={<CaseManagement />}>
+          <Route index element={<QuotationsOverview />} />
+          <Route path="new" element={<QuotationForm />} />
+          <Route path=":id/edit" element={<QuotationForm mode="edit" />} />
+          <Route path=":id/revision" element={<QuotationForm mode="revision" />} />
+          <Route path=":id" element={<QuotationDetails />} />
+        </Route>
+        <Route path="/engagements" element={<CaseManagement />}>
+          <Route index element={<EngagementsPage />} />
+        </Route>
+        <Route path="/quotation-approval" element={<QuotationApproval />} />
         <Route path="/accept-invitation" element={<AcceptInvitation />} />
         <Route path="/reset-password" element={<ResetPassword />} />
       </Routes>
