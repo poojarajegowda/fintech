@@ -21,8 +21,8 @@ const scaled = (v, max = 99999999999999n) => {
 };
 const money = n => String(n/100n) + "." + String(n%100n).padStart(2,"0");
 const round = (n,d) => (n+d/2n)/d;
-const allowed = org => ["owner","admin"].includes(org.role);
-export const requireFinance = (req,res,next) => allowed(req.clientOrganization) ? next() : res.status(403).json({message:"Financial access requires an owner or admin role."});
+const allowed = org => org.role === "owner";
+export const requireFinance = (req,res,next) => allowed(req.clientOrganization) ? next() : res.status(403).json({message:"Financial access requires the owner role."});
 const errorResponse = (res,e) => {
   if (e instanceof RequestError) return res.status(e.status).json({message:e.message});
   console.error("Invoice request failed:",e.message);

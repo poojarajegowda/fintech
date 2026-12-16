@@ -69,7 +69,7 @@ const OrganizationManagement = () => {
       .then((userResponse) => axiosInstance.get("/organizations").then((organizationResponse) => ({ userResponse, organizationResponse })))
       .then(({ organizationResponse, userResponse }) => {
         if (!active) return;
-        const rows = organizationResponse.data.data || [];
+        const rows = (organizationResponse.data.data || []).filter(org => !org.personal && ["owner", "admin"].includes(org.role));
         setOrganizations(rows);
         const requestedOrganization = rows.find((organization) => String(organization.id) === requestedOrganizationId);
         if (rows.length) setSelectedOrganizationId(String(requestedOrganization?.id || rows[0].id));
@@ -132,7 +132,7 @@ const OrganizationManagement = () => {
         </Link>
 
         <nav aria-label="Main navigation" className="space-y-2">
-          <NavLink to="/home" className={({ isActive }) => `flex items-center justify-center gap-3 rounded-xl px-3 py-3 text-sm font-medium transition sm:justify-start ${isActive ? "bg-indigo-500 text-white shadow-lg shadow-indigo-950/20" : "text-slate-300 hover:bg-white/10 hover:text-white"}`}>
+          <NavLink to={selectedOrganization ? `/dashboard?organization=${selectedOrganization.id}` : "/dashboard"} className={({ isActive }) => `flex items-center justify-center gap-3 rounded-xl px-3 py-3 text-sm font-medium transition sm:justify-start ${isActive ? "bg-indigo-500 text-white shadow-lg shadow-indigo-950/20" : "text-slate-300 hover:bg-white/10 hover:text-white"}`}>
             <Icon><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-6v-7h-4v7H4a1 1 0 0 1-1-1V10Z" /></Icon>
             <span className="hidden sm:inline">Home</span>
           </NavLink>
@@ -174,7 +174,7 @@ const OrganizationManagement = () => {
         <header className="relative flex h-76px items-center justify-between gap-4 border-b border-indigo-100/70 px-5 sm:px-8 lg:px-10">
           <div>
             <p className="text-xs font-medium text-slate-400">Firm workspace</p>
-            <p className="mt-1 text-sm font-semibold text-slate-700">{organizations.length ? "Organization dashboard" : "Organization setup"}</p>
+            <p className="mt-1 text-sm font-semibold text-slate-700">{organizations.length ? "Team management" : "Organization setup"}</p>
           </div>
           {organizations.length > 0 && <label className="relative hidden min-w-0 max-w-sm flex-1 md:block"><span className="sr-only">Search organization members</span><Icon className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 4 4" /></Icon><input type="search" value={dashboardSearch} onChange={(event) => setDashboardSearch(event.target.value)} placeholder="Search..." className="w-full rounded-lg border border-slate-200 bg-white py-2 pl-9 pr-3 text-sm outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10" /></label>}
           <div className="flex items-center gap-3">

@@ -35,7 +35,7 @@ const Login = () => {
       const safeReturnTo =
         returnTo?.startsWith("/") && !returnTo.startsWith("//")
           ? returnTo
-          : "/home";
+          : "/dashboard";
       navigate(safeReturnTo, { replace: true });
     } catch (err) {
       setError(

@@ -60,5 +60,5 @@ export function ActivityTimeline({organizationId:org,caseId=null}) {
 }
 export function OrganisationActivity() {
   const {organizationId:org,organization}=useOutletContext();
-  return <section><h1 className="text-3xl font-semibold">Activity log</h1>{["owner","admin"].includes(organization?.role)?<ActivityTimeline organizationId={org}/>:<p className="mt-4 text-sm text-slate-500">Organisation activity requires an owner or admin role.</p>}</section>;
+  return <section><h1 className="text-3xl font-semibold">Activity log</h1>{organization?.role === "owner"?<ActivityTimeline organizationId={org}/>:<p className="mt-4 text-sm text-slate-500">Organisation activity requires the owner role.</p>}</section>;
 }

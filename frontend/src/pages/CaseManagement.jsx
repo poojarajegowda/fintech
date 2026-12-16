@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
-import { Link, NavLink, Outlet, useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import NotificationBell from "../components/NotificationBell.jsx";
 import axiosInstance from "../api/axiosInstance.js";
 
 const Icon = ({ children }) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5" aria-hidden="true">{children}</svg>;
 const caseUrl = (id, path = "") => `/cases${path}?organization=${encodeURIComponent(id)}`;
 const links = [
-  ["Dashboard", <Icon><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-6v-7h-4v7H4a1 1 0 0 1-1-1V10Z" /></Icon>, "/organizations"],
+  ["Dashboard", <Icon><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-6v-7h-4v7H4a1 1 0 0 1-1-1V10Z" /></Icon>, "/dashboard"],
   ["Clients", <Icon><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /></Icon>, "/clients"],
   ["Cases", <Icon><path d="M3 7h18v14H3zM8 7V4h8v3M3 12h18" /></Icon>, "/cases", true],
   ["Hearings", <Icon><rect x="3" y="4" width="18" height="17" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></Icon>, "/cases/hearings", true],
@@ -45,13 +45,18 @@ export default function CaseManagement() {
   const organizationId = organization ? String(organization.id) : "";
   const workspaceUrl = (id, path = "") => caseUrl(id, path);
   const context = { organization, organizationId, workspaceUrl };
+  const ownerOnly = ["/invoices", "/quotations", "/engagements", "/activity"];
+  const canOpen = path => organization?.role === "owner" || !ownerOnly.includes(path);
+  if (!loading && organization && !canOpen("/" + location.pathname.split("/")[1])) {
+    return <Navigate to={`/dashboard?organization=${organizationId}`} replace />;
+  }
   const activeClass = "flex items-center gap-3 rounded-xl bg-indigo-500 px-3 py-3 text-sm font-semibold text-white";
   const idleClass = "flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-slate-300 transition hover:bg-white/10 hover:text-white";
   return <div className="flex min-h-screen bg-[#f5f6fb] text-slate-900">
     <aside className="sticky top-0 flex h-screen w-[76px] shrink-0 flex-col bg-[#111936] px-2 py-5 text-white sm:w-60 sm:px-4 lg:w-64 lg:px-5">
-      <Link to="/home" className="mb-9 flex items-center justify-center gap-3 px-1 py-1.5 sm:justify-start"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-500 font-bold">F</span><span className="hidden font-semibold sm:inline">Fintech<span className="text-indigo-300">.</span></span></Link>
+      <Link to={`/dashboard?organization=${organizationId}`} className="mb-9 flex items-center justify-center gap-3 px-1 py-1.5 sm:justify-start"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-500 font-bold">F</span><span className="hidden font-semibold sm:inline">Fintech<span className="text-indigo-300">.</span></span></Link>
       {organization && <div className="mb-7 hidden rounded-xl border border-white/10 bg-white/[0.06] px-3 py-3 sm:block"><p className="text-[10px] font-semibold uppercase tracking-[0.15em] text-slate-400">Organization</p>{organizations.length > 1 ? <select aria-label="Active organization" value={organizationId} onChange={(e) => navigate(caseUrl(e.target.value))} className="mt-2 w-full bg-transparent text-sm font-semibold text-white [&>option]:text-slate-900">{organizations.map((org) => <option key={org.id} value={org.id}>{org.name}</option>)}</select> : <p className="mt-2 truncate text-sm font-semibold">{organization.name}</p>}</div>}
-      <nav aria-label="Main navigation" className="space-y-1.5">{links.map(([label, icon, path, active]) => active ? <NavLink key={label} to={`${path}?organization=${organizationId}`} className={({ isActive }) => {
+      <nav aria-label="Main navigation" className="space-y-1.5">{links.filter(([, , path]) => path && canOpen(path)).map(([label, icon, path, active]) => active ? <NavLink key={label} to={`${path}?organization=${organizationId}`} className={({ isActive }) => {
         const onHearings = location.pathname.startsWith("/cases/hearings");
         const selected = path === "/cases" ? location.pathname.startsWith("/cases") && !onHearings : path === "/tasks" ? location.pathname.startsWith("/tasks") : isActive;
         return selected ? activeClass : idleClass;

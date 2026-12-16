@@ -28,7 +28,8 @@ const getMembership = async (organizationId, userId) => {
 };
 
 export const createOrganization = async (req, res) => {
-  const name = typeof req.body?.name === "string" ? req.body.name.trim() : "";
+  const personal = req.body?.personal === true;
+  const name = personal ? "Personal workspace" : typeof req.body?.name === "string" ? req.body.name.trim() : "";
   if (!name || name.length > 150) {
     return res.status(400).json({ message: "Organization name is required (up to 150 characters)." });
   }
@@ -39,8 +40,8 @@ export const createOrganization = async (req, res) => {
     await connection.beginTransaction();
     transactionStarted = true;
     const [organizationResult] = await connection.query(
-      "INSERT INTO organization (name, created_by_user_id) VALUES (?, ?)",
-      [name, req.loggedInUser.id],
+      "INSERT INTO organization (name, created_by_user_id, personal_user_id) VALUES (?, ?, ?)",
+      [name, req.loggedInUser.id, personal ? req.loggedInUser.id : null],
     );
     const [owners] = await connection.query(
       "SELECT LOWER(email) AS email FROM `user` WHERE id = ? LIMIT 1",
@@ -65,6 +66,7 @@ export const createOrganization = async (req, res) => {
         id: organizationResult.insertId,
         name,
         role: "owner",
+        personal,
         created_at: createdOrganizations[0]?.created_at || new Date(),
       },
     });
@@ -76,6 +78,9 @@ export const createOrganization = async (req, res) => {
         console.error("Could not roll back organization creation");
       }
     }
+    if (personal && error.code === "ER_DUP_ENTRY") {
+      return res.status(409).json({ message: "Personal workspace already exists. Reload to open it." });
+    }
     console.error("Create organization failed:", error.message);
     return res.status(500).json({ message: "Unable to create the organization right now." });
   } finally {
@@ -86,7 +91,7 @@ export const createOrganization = async (req, res) => {
 export const listOrganizations = async (req, res) => {
   try {
     const [organizations] = await pool.query(
-      `SELECT o.id, o.name, o.created_at, om.role
+      `SELECT o.id, o.name, o.created_at, om.role, o.personal_user_id IS NOT NULL AS personal
        FROM organization o
        JOIN organization_member om ON om.organization_id = o.id
        WHERE om.user_id = ? AND om.status = 'active'
@@ -176,10 +181,14 @@ export const createOrganizationInvitation = async (req, res) => {
     }
 
     const [organizations] = await pool.query(
-      "SELECT name FROM organization WHERE id = ? LIMIT 1",
+      "SELECT name, personal_user_id FROM organization WHERE id = ? LIMIT 1",
       [organizationId],
     );
     if (!organizations.length) return res.status(404).json({ message: "Organization not found." });
+
+    if (organizations[0].personal_user_id != null) {
+      return res.status(403).json({ message: "Personal workspaces cannot invite members." });
+    }
 
     const [existingRows] = await pool.query(
       `SELECT id, status, invitation_expires_at

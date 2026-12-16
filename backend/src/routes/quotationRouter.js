@@ -13,10 +13,10 @@ approvalRouter.post("/verify", verifyApproval);
 approvalRouter.post("/respond", respondToApproval);
 
 export const quotationRouter = express.Router();
-quotationRouter.use(authMiddleware, requireClientOrganization);
+quotationRouter.use(authMiddleware, requireClientOrganization, requireFinance);
 quotationRouter.get("/", (req,res)=>listQuotations(req,res));
 quotationRouter.post("/", createQuotation);
-quotationRouter.post("/:id/invoices", requireFinance, fromQuotation);
+quotationRouter.post("/:id/invoices", fromQuotation);
 quotationRouter.get("/:id", getQuotation);
 quotationRouter.put("/:id", editQuotation);
 quotationRouter.post("/:id/send", sendQuotation);
@@ -25,7 +25,7 @@ quotationRouter.post("/:id/revisions", reviseQuotation);
 quotationRouter.get("/:id/versions", getVersions);
 
 export const engagementRouter = express.Router();
-engagementRouter.use(authMiddleware, requireClientOrganization);
+engagementRouter.use(authMiddleware, requireClientOrganization, requireFinance);
 engagementRouter.get("/", listEngagements);
 engagementRouter.post("/", createEngagement);
 engagementRouter.patch("/:id/authorization", updateEngagementAuthorization);

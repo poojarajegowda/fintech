@@ -71,7 +71,7 @@ const AcceptInvitation = () => {
       const { data } = await axiosInstance.post(
         `/organizations/invitations/${encodeURIComponent(token)}/accept`,
       );
-      navigate(`/organizations?organization=${encodeURIComponent(data.data.organizationId)}`, {
+      navigate(`/dashboard?organization=${encodeURIComponent(data.data.organizationId)}`, {
         replace: true,
         state: { notice: data.message },
       });

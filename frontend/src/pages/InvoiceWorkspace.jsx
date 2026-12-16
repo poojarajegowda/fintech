@@ -31,7 +31,7 @@ export function InvoicesOverview() {
     const [a,b]=await Promise.all([api.get("/invoices",config(org,{search,lifecycle,payment:filter,case_id:params.get("case_id")||"",client_id:params.get("client_id")||"",offset,limit:25})),api.get("/invoices/summary",config(org,{case_id:params.get("case_id")||"",client_id:params.get("client_id")||""}))]);
     if(active){setRows(a.data.data);setMore(a.data.pagination.hasMore);setSummary(b.data.data);setError("");}
   }catch(e){if(active)setError(errorText(e));}finally{if(active)setLoading(false);}},150);return()=>{active=false;clearTimeout(timer);};},[org,search,lifecycle,filter,offset,params]);
-  if(!["owner","admin"].includes(organization?.role))return alert("Financial access requires an owner or admin role.");
+  if(organization?.role!=="owner")return alert("Financial access requires the owner role.");
   const changeFilter=v=>{const p=new URLSearchParams(params);v==="ALL"?p.delete("payment"):p.set("payment",v);setParams(p);setOffset(0);};
   return <section><div className="flex flex-wrap items-end justify-between gap-4"><div><p className="text-xs font-semibold uppercase tracking-widest text-indigo-600">Financial workspace</p><h1 className="mt-2 text-3xl font-semibold tracking-tight">Invoices</h1><p className="mt-2 text-sm text-slate-500">Track billing, receipts and outstanding balances.</p></div><Link className={primary} to={url("/invoices/new",org)}>＋ Create invoice</Link></div>
     <div className="mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{[stat("Total billed",summary.billed),stat("Received",summary.received,"text-emerald-700"),stat("Outstanding",summary.outstanding,"text-indigo-700"),stat("Overdue",summary.overdue,"text-rose-700")]}</div>
