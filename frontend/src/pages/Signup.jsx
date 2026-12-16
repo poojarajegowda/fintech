@@ -1,3 +1,6 @@
+import caseIllustration from "../assets/firmora-case.svg";
+import { tagline } from "../brand.js";
+import FirmoraLogo from "../components/FirmoraLogo.jsx";
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import axiosInstance from "../api/axiosInstance.js";
@@ -58,33 +61,37 @@ const Signup = () => {
   return (
     <main className="min-h-screen bg-slate-50 px-4 py-8 sm:px-6 lg:px-8">
       <div className="mx-auto flex min-h-[calc(100vh-4rem)] w-full max-w-5xl items-center justify-center">
-        <div className="grid w-full overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-xl shadow-slate-900/5 lg:min-h-640px lg:grid-cols-[0.9fr_1.1fr]">
+        <div className="grid w-full overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-xl shadow-slate-900/5 lg:min-h-[640px] lg:grid-cols-[0.9fr_1.1fr]">
           <aside className="relative hidden flex-col justify-between overflow-hidden bg-[#101a3a] p-10 text-white lg:flex xl:p-12">
             <div aria-hidden="true" className="absolute -bottom-32 -right-28 h-80 w-80 rounded-full bg-indigo-500/20 blur-3xl" />
 
             <Link to="/signup" className="relative inline-flex w-fit items-center gap-3 rounded-full focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-cyan-300">
-              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-cyan-300 text-sm font-black text-[#101a3a]">F</span>
-              <span className="text-lg font-semibold tracking-tight">Fintech</span>
+              <FirmoraLogo dark />
             </Link>
 
-            <div className="relative max-w-md py-12">
-              <p className="mb-4 text-xs font-semibold uppercase tracking-[0.18em] text-cyan-200">Your money, moving forward</p>
+            <img
+              src={caseIllustration}
+              alt=""
+              width="360"
+              height="250"
+              className="relative my-5 w-full max-w-[340px] self-center"
+            />
+
+            <div className="relative max-w-md">
+              <p className="mb-4 text-xs font-semibold uppercase tracking-[0.18em] text-cyan-200">Practice management for CA firms</p>
               <h2 className="text-4xl font-semibold leading-[1.12] tracking-tight xl:text-[2.75rem]">
-                A simpler way to manage your finances.
+                {tagline}
               </h2>
               <p className="mt-5 max-w-sm text-base leading-7 text-slate-300">
-                Create your account and verify your email to get started.
+                Create or join a firm on Firmora to manage clients, assign cases and track deadlines with your team.
               </p>
             </div>
-
-            <p className="relative text-xs text-slate-400">Secure signup. A clearer view of your money.</p>
           </aside>
 
           <section className="flex items-center justify-center px-6 py-10 sm:px-12 lg:px-12 xl:px-16">
             <div className="w-full max-w-md">
-              <Link to="/signup" className="mb-10 inline-flex items-center gap-2 rounded focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-indigo-600 lg:hidden">
-                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#101a3a] text-sm font-black text-cyan-300">F</span>
-                <span className="font-semibold tracking-tight text-slate-900">Fintech</span>
+              <Link to="/signup" className="mb-10 inline-flex flex-col items-start gap-2 rounded focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-indigo-600 lg:hidden">
+                <FirmoraLogo />
               </Link>
 
               <div className="mb-7">

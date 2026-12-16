@@ -227,7 +227,7 @@ export const createOrganizationInvitation = async (req, res) => {
     const safeEmail = escapeHtml(email);
     try {
       await transporter.sendMail({
-        from: `"Fintech App" <${process.env.EMAIL_USER}>`,
+        from: `"Firmora" <${process.env.EMAIL_USER}>`,
         to: email,
         subject: `Invitation to join ${organizations[0].name}`,
         html: `

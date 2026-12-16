@@ -1,3 +1,4 @@
+import FirmoraLogo from "../components/FirmoraLogo.jsx";
 import { useEffect, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import NotificationBell from "../components/NotificationBell.jsx";
@@ -49,7 +50,7 @@ export default function CaseManagement() {
   const idleClass = "flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-slate-300 transition hover:bg-white/10 hover:text-white";
   return <div className="flex min-h-screen bg-[#f5f6fb] text-slate-900">
     <aside className="sticky top-0 flex h-screen w-[76px] shrink-0 flex-col bg-[#111936] px-2 py-5 text-white sm:w-60 sm:px-4 lg:w-64 lg:px-5">
-      <Link to="/home" className="mb-9 flex items-center justify-center gap-3 px-1 py-1.5 sm:justify-start"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-500 font-bold">F</span><span className="hidden font-semibold sm:inline">Fintech<span className="text-indigo-300">.</span></span></Link>
+      <Link to="/home" className="mb-9 flex items-center justify-center gap-3 px-1 py-1.5 sm:justify-start"><FirmoraLogo dark /></Link>
       {organization && <div className="mb-7 hidden rounded-xl border border-white/10 bg-white/[0.06] px-3 py-3 sm:block"><p className="text-[10px] font-semibold uppercase tracking-[0.15em] text-slate-400">Organization</p>{organizations.length > 1 ? <select aria-label="Active organization" value={organizationId} onChange={(e) => navigate(caseUrl(e.target.value))} className="mt-2 w-full bg-transparent text-sm font-semibold text-white [&>option]:text-slate-900">{organizations.map((org) => <option key={org.id} value={org.id}>{org.name}</option>)}</select> : <p className="mt-2 truncate text-sm font-semibold">{organization.name}</p>}</div>}
       <nav aria-label="Main navigation" className="space-y-1.5">{links.map(([label, icon, path, active]) => active ? <NavLink key={label} to={`${path}?organization=${organizationId}`} className={({ isActive }) => {
         const onHearings = location.pathname.startsWith("/cases/hearings");

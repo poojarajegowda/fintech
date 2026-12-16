@@ -87,11 +87,11 @@ export const signup= async(req,res)=>{
                  //verification email logic part
 
   await transporter.sendMail({
-  from: `"Fintech App" <${process.env.EMAIL_USER}>`,
+  from: `"Firmora" <${process.env.EMAIL_USER}>`,
   to: email,
   subject: "Verify your email",
   html: `
-    <h2>Welcome to Fintech App!</h2>
+    <h2>Welcome to Firmora!</h2>
     <p>Please click the link below to verify your email:</p>
     <a href="${verificationLink}">Verify Email</a>
   `

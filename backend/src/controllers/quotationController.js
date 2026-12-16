@@ -224,7 +224,7 @@ export const verifyApproval=async(req,res)=>{
       if(a.verification_sent_at){const [[recent]]=await db.query("SELECT TIMESTAMPDIFF(SECOND,verification_sent_at,UTC_TIMESTAMP()) seconds_elapsed FROM quotation_approvals WHERE id=?",[a.id]);if(Number(recent.seconds_elapsed)<60){await db.rollback();return fail(res,429,"Please wait a minute before requesting another code.");}}
       const verification=String(randomInt(100000,1000000));
       await db.query("UPDATE quotation_approvals SET verification_code_hash=?,verification_expires_at=DATE_ADD(UTC_TIMESTAMP(),INTERVAL 10 MINUTE),verification_sent_at=UTC_TIMESTAMP(),verification_attempts=0,session_token_hash=NULL WHERE id=?",[codeHash(verification,a.id),a.id]);
-      await db.commit();mail={from:`FinFlow <${process.env.EMAIL_USER}>`,to:a.recipient_email,subject:`Verification code for ${a.quotation_number}`,text:`Your quotation verification code is ${verification}. It expires in 10 minutes.`};
+      await db.commit();mail={from:`Firmora <${process.env.EMAIL_USER}>`,to:a.recipient_email,subject:`Verification code for ${a.quotation_number}`,text:`Your quotation verification code is ${verification}. It expires in 10 minutes.`};
     }else{
       const [[valid]]=await db.query("SELECT (verification_expires_at>UTC_TIMESTAMP()) valid FROM quotation_approvals WHERE id=?",[a.id]);
       if(!valid.valid||a.verification_attempts>=5||!equal(a.verification_code_hash,codeHash(String(code),a.id))){

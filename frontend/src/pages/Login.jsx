@@ -1,3 +1,5 @@
+import { tagline } from "../brand.js";
+import FirmoraLogo from "../components/FirmoraLogo.jsx";
 import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import axiosInstance from "../api/axiosInstance.js";
@@ -60,43 +62,29 @@ const Login = () => {
               to="/signup"
               className="relative inline-flex w-fit items-center gap-3 rounded-full focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-cyan-300"
             >
-              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-cyan-300 text-sm font-black text-[#101a3a]">
-                F
-              </span>
-              <span className="text-lg font-semibold tracking-tight">
-                Fintech
-              </span>
+              <FirmoraLogo dark />
             </Link>
 
             <div className="relative max-w-md py-12">
               <p className="mb-4 text-xs font-semibold uppercase tracking-[0.18em] text-cyan-200">
-                Your money, moving forward
+                Practice management for CA firms
               </p>
               <h2 className="text-4xl font-semibold leading-[1.12] tracking-tight xl:text-[2.75rem]">
-                Good to have you back.
+                {tagline}
               </h2>
               <p className="mt-5 max-w-sm text-base leading-7 text-slate-300">
-                Sign in to see your accounts and pick up where you left off.
+                Sign in to review your cases, check upcoming hearings and see which tasks are due.
               </p>
             </div>
-
-            <p className="relative text-xs text-slate-400">
-              Your finances, all in one place.
-            </p>
           </aside>
 
           <section className="flex items-center justify-center px-6 py-10 sm:px-12 lg:px-12 xl:px-16">
             <div className="w-full max-w-md">
               <Link
                 to="/signup"
-                className="mb-10 inline-flex items-center gap-2 rounded focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-indigo-600 lg:hidden"
+                className="mb-10 inline-flex flex-col items-start gap-2 rounded focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-indigo-600 lg:hidden"
               >
-                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#101a3a] text-sm font-black text-cyan-300">
-                  F
-                </span>
-                <span className="font-semibold tracking-tight text-slate-900">
-                  Fintech
-                </span>
+                <FirmoraLogo />
               </Link>
 
               <div className="mb-7">
