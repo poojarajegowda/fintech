@@ -420,7 +420,7 @@ export const processDueHearingReminders = async () => {
           from: process.env.EMAIL_USER,
           to: row.email,
           subject: `Hearing reminder: ${row.case_number}`,
-          text: `Hello ${row.first_name || "there"},\n\nYour hearing “${row.title}” for ${row.case_number} · ${row.case_title} is scheduled for ${when} (${row.timezone || "Asia/Kolkata"}).\n\nPreparation instructions: ${row.instructions || "No instructions provided."}\n\nFinFlow`,
+          text: `Hello ${row.first_name || "there"},\n\nYour hearing “${row.title}” for ${row.case_number} · ${row.case_title} is scheduled for ${when} (${row.timezone || "Asia/Kolkata"}).\n\nPreparation instructions: ${row.instructions || "No instructions provided."}\n\nFirmora`,
         });
         await pool.query("UPDATE hearing_reminders SET status = 'SENT', sent_at = UTC_TIMESTAMP(), last_error = NULL WHERE id = ? AND status = 'PROCESSING'", [row.id]);
       } catch (error) {

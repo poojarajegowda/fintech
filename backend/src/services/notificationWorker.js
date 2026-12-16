@@ -103,7 +103,7 @@ async function deliverEmail(row) {
   if(["INVOICE_OVERDUE","PAYMENT_RECORDED"].includes(n.notification_type)&&!["owner","admin"].includes(n.role))return;
   const [[pref]]=await pool.query("SELECT email_enabled FROM notification_preferences WHERE organization_id=? AND user_id=(SELECT recipient_id FROM notifications WHERE id=?) AND notification_type=?",[row.organization_id,p.notificationId,n.notification_type]);
   if(pref&&!pref.email_enabled)return;
-  await mailer.sendMail({from:process.env.EMAIL_USER,to:n.email,subject:n.title,text:n.message+"\n\nOpen your Fintech workspace for details."});
+  await mailer.sendMail({from:process.env.EMAIL_USER,to:n.email,subject:n.title,text:n.message+"\n\nOpen your Firmora workspace for details."});
 }
 
 async function scheduleEvents() {

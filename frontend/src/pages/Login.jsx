@@ -1,3 +1,4 @@
+import FirmoraLogo from "../components/FirmoraLogo.jsx";
 import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import axiosInstance from "../api/axiosInstance.js";
@@ -60,12 +61,7 @@ const Login = () => {
               to="/signup"
               className="relative inline-flex w-fit items-center gap-3 rounded-full focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-cyan-300"
             >
-              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-cyan-300 text-sm font-black text-[#101a3a]">
-                F
-              </span>
-              <span className="text-lg font-semibold tracking-tight">
-                Fintech
-              </span>
+              <FirmoraLogo dark />
             </Link>
 
             <div className="relative max-w-md py-12">
@@ -91,12 +87,7 @@ const Login = () => {
                 to="/signup"
                 className="mb-10 inline-flex items-center gap-2 rounded focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-indigo-600 lg:hidden"
               >
-                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#101a3a] text-sm font-black text-cyan-300">
-                  F
-                </span>
-                <span className="font-semibold tracking-tight text-slate-900">
-                  Fintech
-                </span>
+                <FirmoraLogo />
               </Link>
 
               <div className="mb-7">

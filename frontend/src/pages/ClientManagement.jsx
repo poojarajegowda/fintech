@@ -1,3 +1,4 @@
+import FirmoraLogo from "../components/FirmoraLogo.jsx";
 import { useEffect, useState } from "react";
 import { Link, NavLink, Outlet, useNavigate, useSearchParams } from "react-router-dom";
 import axiosInstance from "../api/axiosInstance.js";
@@ -75,9 +76,8 @@ const ClientManagement = () => {
   return (
     <div className="flex min-h-screen bg-[#f5f6fb] text-slate-900">
       <aside className="sticky top-0 flex h-screen w-[76px] shrink-0 flex-col bg-[#111936] px-2 py-5 text-white sm:w-60 sm:px-4 lg:w-64 lg:px-5">
-        <Link to="/home" className="mb-9 flex items-center justify-center gap-3 rounded-xl px-1 py-1.5 sm:justify-start sm:px-2" aria-label="Fintech home">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-500 text-sm font-bold text-white">F</span>
-          <span className="hidden text-base font-semibold tracking-tight sm:inline">Fintech<span className="text-indigo-300">.</span></span>
+        <Link to="/home" className="mb-9 flex items-center justify-center gap-3 rounded-xl px-1 py-1.5 sm:justify-start sm:px-2" aria-label="Firmora home">
+          <FirmoraLogo dark sidebar />
         </Link>
 
         {selectedOrganization && (

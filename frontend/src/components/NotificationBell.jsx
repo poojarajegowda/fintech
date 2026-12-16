@@ -28,11 +28,11 @@ export default function NotificationBell({organizationId:org}) {
     socket.on("disconnect",async reason=>{if(reason==="io server disconnect"&&active&&!refreshing){refreshing=true;try{await api.post("/auth/refresh-token");if(active)socket.connect();}catch{/* Sign in again to reconnect. */}finally{refreshing=false;}}});
     socket.on("connect_error",async e=>{if(e.message==="Authentication required"&&!refreshing){refreshing=true;try{await api.post("/auth/refresh-token");if(active)socket.connect();}catch{/* Sign in again to reconnect. */}finally{refreshing=false;}}});
     socket.on("notification:unread-count",p=>{if(active&&String(p.organizationId)===String(org))setCount(p.count);});
-    socket.on("notification:read",p=>{if(active&&String(p.organizationId)===String(org)){void refresh();window.dispatchEvent(new Event("fintech:notifications"));}});
+    socket.on("notification:read",p=>{if(active&&String(p.organizationId)===String(org)){void refresh();window.dispatchEvent(new Event("firmora:notifications"));}});
     socket.on("notification:new",async p=>{if(!active||String(p.organizationId)!==String(org))return;
       try{const r=await api.get("/notifications",notificationConfig(org));if(!active)return;setItems(r.data.data);setCount(r.data.unread_count);
         const n=r.data.data.find(x=>!x.is_read);if(n&&last.current!==n.id){last.current=n.id;setToast(n);}
-        window.dispatchEvent(new Event("fintech:notifications"));
+        window.dispatchEvent(new Event("firmora:notifications"));
       }catch{/* Inbox can be refreshed when opened. */}
     });
     const onFocus=()=>void refresh();window.addEventListener("focus",onFocus);
@@ -41,7 +41,7 @@ export default function NotificationBell({organizationId:org}) {
   useEffect(()=>{if(!toast)return;const timer=setTimeout(()=>setToast(null),6000);return()=>clearTimeout(timer);},[toast]);
   useEffect(()=>{if(!open)return;const close=e=>{if(!root.current?.contains(e.target))setOpen(false);};const key=e=>{if(e.key==="Escape")setOpen(false);};document.addEventListener("pointerdown",close);document.addEventListener("keydown",key);return()=>{document.removeEventListener("pointerdown",close);document.removeEventListener("keydown",key);};},[open]);
   const toggle=()=>{setOpen(!open);if(!open){setError("");void load().catch(()=>setError("Could not load notifications."));}};
-  const markAll=async()=>{try{await api.patch("/notifications/read-all",{},notificationConfig(org));await load();window.dispatchEvent(new Event("fintech:notifications"));}catch{setError("Could not mark notifications as read.");}};
+  const markAll=async()=>{try{await api.patch("/notifications/read-all",{},notificationConfig(org));await load();window.dispatchEvent(new Event("firmora:notifications"));}catch{setError("Could not mark notifications as read.");}};
   const openItem=async item=>{try{if(!item.is_read)await api.patch("/notifications/"+item.id+"/read",{},notificationConfig(org));setOpen(false);setToast(null);navigate(notificationTarget(item,org));}catch{setError("Could not open this notification.");}};
   if(!org)return null;
   return <div ref={root} className="relative">

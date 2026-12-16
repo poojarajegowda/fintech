@@ -36,7 +36,7 @@ await pool.query(
 );
 
 await transporter.sendMail({
-  from: `"Fintech App" <${process.env.EMAIL_USER}>`,
+  from: `"Firmora" <${process.env.EMAIL_USER}>`,
   to: email,
   subject: "Reset your password",
   html: `

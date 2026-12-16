@@ -1,3 +1,4 @@
+import FirmoraLogo from "../components/FirmoraLogo.jsx";
 import NotificationBell from "../components/NotificationBell.jsx";
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
@@ -58,9 +59,8 @@ const Home = () => {
     <main className="min-h-screen bg-[#f5f7fb] text-slate-900">
       <div className="mx-auto min-h-screen max-w-[1600px] px-5 py-6 sm:px-8 lg:px-10 lg:py-9">
         <header className="flex items-center justify-between gap-4">
-          <a href="/home" className="flex items-center gap-3" aria-label="Fintech home">
-            <span className="flex h-10 w-10 items-center justify-center rounded-[14px] bg-[#172554] text-sm font-black text-cyan-300 shadow-lg shadow-blue-950/15">F</span>
-            <span className="text-lg font-bold tracking-tight">Fintech<span className="text-indigo-600">.</span></span>
+          <a href="/home" className="flex items-center gap-3" aria-label="Firmora home">
+            <FirmoraLogo />
           </a>
           <div className="flex items-center gap-3"><NotificationBell organizationId={organizationId} /><button
             type="button"

@@ -1,3 +1,4 @@
+import FirmoraLogo from "../components/FirmoraLogo.jsx";
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import axiosInstance from "../api/axiosInstance.js";
@@ -90,8 +91,7 @@ const AcceptInvitation = () => {
         <aside className="relative flex min-h-56 flex-col justify-between overflow-hidden bg-[#101a3a] p-7 text-white sm:p-10 lg:min-h-full lg:p-12">
           <div aria-hidden="true" className="absolute -bottom-32 -right-28 h-80 w-80 rounded-full bg-indigo-500/25 blur-3xl" />
           <Link to="/" className="relative inline-flex w-fit items-center gap-3 rounded-full focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-cyan-300">
-            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-cyan-300 text-sm font-black text-[#101a3a]">F</span>
-            <span className="text-lg font-semibold tracking-tight">Fintech</span>
+            <FirmoraLogo dark />
           </Link>
 
           <div className="relative my-8 max-w-md lg:my-0">
