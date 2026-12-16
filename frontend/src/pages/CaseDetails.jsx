@@ -57,6 +57,8 @@ function CaseTimeline({ item, events, stages, statusClass: statusStyles }) {
 export default function CaseDetails() {
   const { organizationId, workspaceUrl } = useOutletContext();
   const { caseId } = useParams();
+  const { user } = useOutletContext();
+  useEffect(() => { if (!user?.id || !caseId) return; const key = "recent-cases:" + user.id; let previous = []; try { previous = JSON.parse(localStorage.getItem(key) || "[]"); } catch { /* Ignore invalid local state. */ } localStorage.setItem(key, JSON.stringify([Number(caseId), ...previous.filter(id => id !== Number(caseId))].slice(0, 20))); }, [caseId, user?.id]);
   const location = useLocation();
   const [item, setItem] = useState(null);
   const [assignments, setAssignments] = useState([]);

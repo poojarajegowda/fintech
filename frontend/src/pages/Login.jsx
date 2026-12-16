@@ -1,3 +1,4 @@
+import { queryClient } from "../queryClient.js";
 import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import axiosInstance from "../api/axiosInstance.js";
@@ -31,6 +32,7 @@ const Login = () => {
 
     try {
       await axiosInstance.post("/auth/login", formData);
+      queryClient.clear();
       const returnTo = new URLSearchParams(location.search).get("returnTo");
       const safeReturnTo =
         returnTo?.startsWith("/") && !returnTo.startsWith("//")
