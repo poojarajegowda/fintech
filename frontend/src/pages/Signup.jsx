@@ -92,7 +92,6 @@ const Signup = () => {
             <div className="w-full max-w-md">
               <Link to="/signup" className="mb-10 inline-flex flex-col items-start gap-2 rounded focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-indigo-600 lg:hidden">
                 <FirmoraLogo />
-                <span className="text-sm text-slate-600">{tagline}</span>
               </Link>
 
               <div className="mb-7">

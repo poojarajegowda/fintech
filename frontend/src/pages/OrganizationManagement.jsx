@@ -128,7 +128,7 @@ const OrganizationManagement = () => {
     <div className="flex min-h-screen bg-[#f4f5ff] text-slate-900">
       <aside className="sticky top-0 flex h-screen w-72px shrink-0 flex-col bg-[#111936] px-2 py-5 text-white sm:w-60 sm:px-4 lg:w-64 lg:px-5">
         <Link to="/home" className="mb-10 flex items-center justify-center gap-3 rounded-xl px-1 py-1.5 sm:justify-start sm:px-2" aria-label="Firmora home">
-          <FirmoraLogo dark sidebar />
+          <FirmoraLogo dark />
         </Link>
 
         <nav aria-label="Main navigation" className="space-y-2">

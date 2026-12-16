@@ -1,5 +1,14 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="-7 -5 100 100">
-  <rect x="-7" y="-5" width="100" height="100" rx="19" fill="white"/>
-  <path fill="#3218ed" d="M0 66V17Q0 0 17 0H68L84 15V25H41Z"/>
-  <path fill="#101538" d="M0 73L42 31H84L67 54H42V78L32 90H4Q0 90 0 86Z"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-21 0 340 340">
+  <style>
+    .top { fill: #3218ed }
+    .middle { fill: #6972fa }
+    .stem { fill: #101344 }
+    @media (prefers-color-scheme: dark) {
+      .top { fill: #d6caff }
+      .middle, .stem { fill: white }
+    }
+  </style>
+  <path class="top" d="M0 193V81L77 0H298L223 91C158 95 140 100 107 123Z"/>
+  <path class="middle" d="M0 210L125 128H263L201 210Z"/>
+  <path class="stem" d="M0 210H90V263L0 340Z"/>
 </svg>
