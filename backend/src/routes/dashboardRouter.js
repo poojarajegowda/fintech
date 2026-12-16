@@ -31,6 +31,7 @@ const getOrg = async (req,res,next) => {
 const safe = fn => async(req,res,next)=>{try{await fn(req,res,next);}catch(e){console.error("Dashboard request:",e.message);res.status(500).json({message:"Unable to load this dashboard section."});}};
 workspace.use("/:id/dashboard",safe(getOrg));
 workspace.use("/:id/analytics",safe(getOrg));
+workspace.use("/:id/dashboard",(req,res,next)=>req.dashboardOrg.role==="owner"?next():res.status(403).json({message:"The organisation dashboard is available to the owner only."}));
 const finance = (req,res,next)=>privileged(req.dashboardOrg.role)?next():res.status(403).json({message:"Financial and organisation reports require owner or admin access."});
 const send = fn => safe(async(req,res)=>res.json({data:await fn(req.dashboardOrg,req)}));
 async function summary(o) {
@@ -113,7 +114,14 @@ workspace.get("/:id/analytics/:report",finance,safe(async(req,res)=>{
  if(employee>0){filters.push("EXISTS(SELECT 1 FROM case_assignments a WHERE a.organization_id=c.organization_id AND a.case_id=c.id AND a.user_id=? AND a.is_active=1)");p.push(employee);}
  const where=filters.join(" AND ");
  let data;
- if(report==="cases"){
+ if(report==="overview"){
+  const [[current],[closed]]=await Promise.all([
+   query(`SELECT SUM(c.status='ACTIVE') active,SUM(DATE(c.created_at + INTERVAL 330 MINUTE) BETWEEN ? AND ?) opened FROM cases c WHERE ${where}`,[from,to,...p]),
+   query(`SELECT COUNT(*) closed,ROUND(AVG(TIMESTAMPDIFF(SECOND,c.created_at,h.changed_at)/86400),1) avg_days FROM case_status_history h JOIN cases c ON c.id=h.case_id AND c.organization_id=h.organization_id WHERE ${where} AND h.new_status='CLOSED' AND DATE(h.changed_at + INTERVAL 330 MINUTE) BETWEEN ? AND ?`,[...p,from,to])
+  ]);
+  data={active:number(current.active),opened:number(current.opened),closed:number(closed.closed),avgDays:number(closed.avg_days)};
+ }
+ else if(report==="cases"){
   const [opened,changes]=await Promise.all([
    query(`SELECT DATE_FORMAT(c.created_at + INTERVAL 330 MINUTE,'%Y-%m') month,COUNT(*) opened FROM cases c WHERE ${where} AND DATE(c.created_at + INTERVAL 330 MINUTE) BETWEEN ? AND ? GROUP BY month`,[...p,from,to]),
    query(`SELECT DATE_FORMAT(h.changed_at + INTERVAL 330 MINUTE,'%Y-%m') month,SUM(h.new_status='CLOSED') closed,SUM(h.old_status='CLOSED' AND h.new_status='ACTIVE') reopened FROM case_status_history h JOIN cases c ON c.id=h.case_id AND c.organization_id=h.organization_id WHERE ${where} AND DATE(h.changed_at + INTERVAL 330 MINUTE) BETWEEN ? AND ? GROUP BY month`,[...p,from,to])
@@ -122,6 +130,7 @@ workspace.get("/:id/analytics/:report",finance,safe(async(req,res)=>{
   for(const r of changes){const m=months.get(r.month)||{month:r.month,opened:0,closed:0,reopened:0};m.closed=number(r.closed);m.reopened=number(r.reopened);months.set(r.month,m);}
   data=[...months.values()].sort((a,b)=>a.month.localeCompare(b.month));
  }
+ else if(report==="stage-distribution")data=await query(`SELECT s.id,s.stage_name,COUNT(*) count FROM cases c JOIN case_stages s ON s.id=c.current_stage_id AND s.organization_id=c.organization_id WHERE ${where} AND DATE(c.created_at + INTERVAL 330 MINUTE) BETWEEN ? AND ? GROUP BY s.id,s.stage_name,s.stage_order ORDER BY s.stage_order`,[...p,from,to]);
  else if(report==="stages")data=await query(`WITH spans AS (
    SELECT h.case_id,h.new_stage_id,h.changed_at,LEAD(h.changed_at) OVER(PARTITION BY h.case_id ORDER BY h.changed_at,h.id) next_at
    FROM case_stage_history h WHERE h.organization_id=?
@@ -179,7 +188,7 @@ home.get("/deadlines",safe(async(req,res)=>{
  res.json({data:data.sort((a,b)=>new Date(a.due_at)-new Date(b.due_at)).slice(0,8)});
 }));
 home.get("/invitations",safe(async(req,res)=>{
- const data=await query("SELECT o.id,o.name,m.role FROM organization_member m JOIN organization o ON o.id=m.organization_id JOIN \`user\` u ON LOWER(u.email)=LOWER(m.invite_email) WHERE u.id=? AND m.status='pending' AND m.invitation_expires_at>UTC_TIMESTAMP()",[req.loggedInUser.id]);
+ const data=await query("SELECT o.id,o.name,m.role FROM organization_member m JOIN organization o ON o.id=m.organization_id JOIN \`user\` u ON LOWER(u.email) COLLATE utf8mb4_unicode_ci=LOWER(m.invite_email) COLLATE utf8mb4_unicode_ci WHERE u.id=? AND m.status='pending' AND m.invitation_expires_at>UTC_TIMESTAMP()",[req.loggedInUser.id]);
  res.json({data});
 }));
 home.get("/recent-cases",safe(async(req,res)=>{

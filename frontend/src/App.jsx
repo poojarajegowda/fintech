@@ -1,6 +1,7 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import Home, { AccountPage } from './pages/Home'
 import { OwnerDashboard, AnalyticsPage } from './pages/DashboardSuite.jsx'
+import MembersPage from './pages/MembersPage.jsx'
 import Login from './pages/Login'
 import Signup from './pages/Signup'
 import ForgotPassword from './pages/ForgotPassword'
@@ -48,6 +49,7 @@ function App() {
         <Route element={<CaseManagement />}>
           <Route path="/dashboard" element={<OwnerDashboard />} />
           <Route path="/analytics" element={<AnalyticsPage />} />
+          <Route path="/members" element={<MembersPage />} />
         </Route>
         <Route path="/cases" element={<CaseManagement />}>
           <Route index element={<CaseList />} />
