@@ -52,7 +52,7 @@ async function describe(db,org,type,p) {
     caseId=i.case_id;entityType="invoice";title=type==="INVOICE_OVERDUE"?"Invoice overdue":"Payment recorded";message=i.invoice_number;
   } else return null;
   const roleQuery=type==="CASE_STAGE_CHANGED"||type==="CASE_STATUS_CHANGED"||type==="TASK_OVERDUE"||type==="QUOTATION_RESPONSE"
-    ?"role='owner'":type==="INVOICE_OVERDUE"||type==="PAYMENT_RECORDED"?"role IN ('owner','admin')":null;
+    ||type==="INVOICE_OVERDUE"||type==="PAYMENT_RECORDED"?"role='owner'":null;
   if(roleQuery){const [owners]=await db.query("SELECT user_id FROM organization_member WHERE organization_id=? AND status='active' AND "+roleQuery,[org]);recipients.push(...owners.map(o=>o.user_id));}
   return {title,message,entityType,entity,caseId,recipients:[...new Set(recipients.map(Number))]};
 }
@@ -65,11 +65,8 @@ async function processEvent(row,io) {
     if(d)for(const user of d.recipients) {
       const [[member]]=await db.query("SELECT m.user_id,m.role, u.email FROM organization_member m JOIN `user` u ON u.id=m.user_id WHERE m.organization_id=? AND m.user_id=? AND m.status='active' LIMIT 1",[row.organization_id,user]);
       if(!member)continue;
-      // Financial events are restricted to billing staff, even if roles changed after enqueueing.
-      if(["INVOICE_OVERDUE","PAYMENT_RECORDED"].includes(row.event_type)){
-        const [[finance]]=await db.query("SELECT 1 ok FROM organization_member WHERE organization_id=? AND user_id=? AND status='active' AND role IN ('owner','admin')",[row.organization_id,user]);
-        if(!finance)continue;
-      }
+      if (["INVOICE_OVERDUE", "PAYMENT_RECORDED", "QUOTATION_RESPONSE"].includes(row.event_type)
+          && member.role !== "owner") continue;
       const [[pref]]=await db.query("SELECT in_app_enabled,email_enabled FROM notification_preferences WHERE organization_id=? AND user_id=? AND notification_type=?",[row.organization_id,user,row.event_type]);
       const inApp=pref?Boolean(pref.in_app_enabled):true,email=pref?Boolean(pref.email_enabled):notificationTypes[row.event_type].email;
       if(!inApp&&!email)continue;
@@ -100,7 +97,7 @@ async function deliverEmail(row) {
   const access=visibility({id:row.organization_id,userId:n.recipient_id,role:n.role});
   const [[allowed]]=await pool.query("SELECT n.id FROM notifications n WHERE n.id=? AND n.organization_id=? AND "+access.sql,[p.notificationId,row.organization_id,...access.args]);
   if(!allowed)return;
-  if(["INVOICE_OVERDUE","PAYMENT_RECORDED"].includes(n.notification_type)&&!["owner","admin"].includes(n.role))return;
+  if(["INVOICE_OVERDUE","PAYMENT_RECORDED"].includes(n.notification_type)&&n.role!=="owner")return;
   const [[pref]]=await pool.query("SELECT email_enabled FROM notification_preferences WHERE organization_id=? AND user_id=(SELECT recipient_id FROM notifications WHERE id=?) AND notification_type=?",[row.organization_id,p.notificationId,n.notification_type]);
   if(pref&&!pref.email_enabled)return;
   await mailer.sendMail({from:process.env.EMAIL_USER,to:n.email,subject:n.title,text:n.message+"\n\nOpen your Fintech workspace for details."});

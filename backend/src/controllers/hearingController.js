@@ -179,6 +179,9 @@ export const listHearings = async (req, res) => {
   }
   try {
     const [rows] = await pool.query(`${hearingSelect} WHERE ${conditions.join(" AND ")} ORDER BY h.hearing_datetime ASC LIMIT ?`, [...params, limit]);
+    if (req.clientOrganization.role !== "owner") {
+      return res.status(200).json({ data: rows, timezone, summary: {} });
+    }
     const [[summary]] = await pool.query(
       `SELECT
         SUM(h.status = 'SCHEDULED' AND h.hearing_datetime >= ? AND h.hearing_datetime < DATE_ADD(?, INTERVAL 1 DAY)) AS today_count,

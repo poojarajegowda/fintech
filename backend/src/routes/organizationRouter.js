@@ -1,3 +1,5 @@
+import { requireClientOrganization } from "../middleware/clientOrganizationAccess.js";
+import { ownerAnalytics } from "../controllers/ownerAnalytics.js";
 import express from "express";
 import {
   acceptOrganizationInvitation,
@@ -17,6 +19,7 @@ organizationRouter.get("/invitations/:token", getOrganizationInvitation);
 organizationRouter.post("/invitations/:token/accept", authMiddleware, acceptOrganizationInvitation);
 
 organizationRouter.use(authMiddleware);
+organizationRouter.get("/analytics", requireClientOrganization, ownerAnalytics);
 organizationRouter.get("/", listOrganizations);
 organizationRouter.post("/", createOrganization);
 organizationRouter.post("/:organizationId/invitations", createOrganizationInvitation);

@@ -16,6 +16,7 @@ export const getCurrentUser = async (req,res)=>{
         res.status(200).json({
             status:true,
             data:{
+                id,
                 first_name:user.first_name,
                 full_name:user.first_name+" "+user.last_name,
                 email:user.email

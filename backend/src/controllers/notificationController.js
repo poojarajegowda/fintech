@@ -70,14 +70,14 @@ const activityUnion=`
 `;
 export const listActivity=async(req,res,caseId=null)=>{
   const o=req.clientOrganization;
-  if(!caseId&&!privileged(o))return res.status(403).json({message:"Organisation activity requires an owner or admin role."});
+  if(!caseId&&o.role!=="owner")return res.status(403).json({message:"Organisation activity requires the owner role."});
   try{
     if(caseId){
       const [[c]]=await pool.query("SELECT created_by_user_id,assigned_to_user_id,EXISTS(SELECT 1 FROM case_assignments a WHERE a.organization_id=c.organization_id AND a.case_id=c.id AND a.user_id=? AND a.is_active=1) assigned FROM cases c WHERE c.organization_id=? AND c.id=?",[o.userId,o.id,caseId]);
       if(!c||!privileged(o)&&String(c.created_by_user_id)!==String(o.userId)&&String(c.assigned_to_user_id)!==String(o.userId)&&!c.assigned)return res.status(404).json({message:"Case not found."});
     }
     const where=["a.organization_id=?"],args=[o.id];
-    if(caseId){where.push("a.case_id=?");args.push(caseId);if(!privileged(o))where.push("a.module NOT IN ('INVOICES','QUOTATIONS','PAYMENTS')");}
+    if(caseId){where.push("a.case_id=?");args.push(caseId);if(o.role!=="owner")where.push("a.module NOT IN ('INVOICES','QUOTATIONS','PAYMENTS')");}
     if(req.query.employee){if(!id(req.query.employee))return res.status(400).json({message:"Invalid employee."});where.push("a.actor_id=?");args.push(id(req.query.employee));}
     if(req.query.case_id&&!caseId){if(!id(req.query.case_id))return res.status(400).json({message:"Invalid case."});where.push("a.case_id=?");args.push(id(req.query.case_id));}
     for(const [key,column] of [["module","a.module"],["action","a.action"]])if(req.query[key]){where.push(column+"=?");args.push(String(req.query[key]).slice(0,50));}

@@ -117,7 +117,7 @@ const ClientDetails = () => {
         </div>
 
         <div className="mt-7 flex gap-1 overflow-x-auto border-b border-slate-100" role="tablist" aria-label="Client profile sections">
-          {tabs.map((tab) => <button key={tab} type="button" role="tab" aria-selected={activeTab === tab} onClick={() => setActiveTab(tab)} className={`shrink-0 border-b-2 px-3 py-3 text-sm font-semibold transition ${activeTab === tab ? "border-indigo-600 text-indigo-700" : "border-transparent text-slate-500 hover:text-slate-800"}`}>{tab}</button>)}
+          {tabs.filter(name => organization.role === "owner" || !["Invoices", "Quotations"].includes(name)).map((tab) => <button key={tab} type="button" role="tab" aria-selected={activeTab === tab} onClick={() => setActiveTab(tab)} className={`shrink-0 border-b-2 px-3 py-3 text-sm font-semibold transition ${activeTab === tab ? "border-indigo-600 text-indigo-700" : "border-transparent text-slate-500 hover:text-slate-800"}`}>{tab}</button>)}
         </div>
 
         <div className="pt-6">
@@ -152,8 +152,8 @@ const ClientDetails = () => {
 
           {activeTab === "Cases" && <EmptyTab title="No cases linked" text="Tax cases and compliance matters will appear here when the cases workspace is available." />}
           {activeTab === "Documents" && <EmptyTab title="No documents yet" text="Documents uploaded for this client will be organized here when document management is connected." />}
-          {activeTab === "Quotations" && <EmptyTab title="No quotations yet" text="Client quotations will be available here when the fees workspace is connected." />}
-          {activeTab === "Invoices" && <BillingPanel organizationId={organizationId} clientId={clientId} />}
+          {organization.role === "owner" && activeTab === "Quotations" && <EmptyTab title="No quotations yet" text="Client quotations will be available here when the fees workspace is connected." />}
+          {organization.role === "owner" && activeTab === "Invoices" && <BillingPanel organizationId={organizationId} clientId={clientId} />}
           {activeTab === "Activity" && (
             client.activity?.length ? (
               <ol className="space-y-0">

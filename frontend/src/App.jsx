@@ -36,6 +36,7 @@ function App() {
         <Route path="/login" element={<Login />} />
         <Route path="/forgot-password" element={<ForgotPassword />} />
         <Route path="/home" element={<Home />} />
+        <Route path="/dashboard" element={<Home />} />
         <Route path="/organizations" element={<OrganizationManagement />} />
         <Route path="/clients" element={<ClientManagement />}>
           <Route index element={<ClientList />} />

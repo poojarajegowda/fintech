@@ -44,7 +44,7 @@ caseRouter.post("/:id/hearings", createHearing);
 caseRouter.get("/:id/tasks", listCaseTasks);
 caseRouter.get("/:id/activity", caseActivity);
 caseRouter.get("/:id/invoices", requireFinance, caseInvoices);
-caseRouter.get("/:id/quotations", listCaseQuotations);
+caseRouter.get("/:id/quotations", requireFinance, listCaseQuotations);
 caseRouter.get("/:id", getCase);
 caseRouter.patch("/:id/stage", updateCaseStage);
 caseRouter.get("/:id/stage-history", getCaseStageHistory);

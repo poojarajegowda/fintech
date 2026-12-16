@@ -103,7 +103,7 @@ const ClientManagement = () => {
               {item.icon}<span className="hidden sm:inline">{item.label}</span>
             </NavLink>
           ) : item.dashboard ? (
-            <Link key={item.label} to={organizationId ? `/organizations?organization=${organizationId}` : "/organizations"} className="flex items-center justify-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-slate-300 transition hover:bg-white/10 hover:text-white sm:justify-start">
+            <Link key={item.label} to={organizationId ? `/dashboard?organization=${organizationId}` : "/dashboard"} className="flex items-center justify-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-slate-300 transition hover:bg-white/10 hover:text-white sm:justify-start">
               {item.icon}<span className="hidden sm:inline">{item.label}</span>
             </Link>
           ) : (
