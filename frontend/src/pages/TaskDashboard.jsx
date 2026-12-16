@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link, useLocation, useNavigate, useOutletContext } from "react-router-dom";
+import { Link, useLocation, useNavigate, useOutletContext, useSearchParams } from "react-router-dom";
 import axiosInstance from "../api/axiosInstance.js";
 import SearchableSelect from "../components/SearchableSelect.jsx";
 import { caseRequestConfig } from "../utils/caseManagement.js";
@@ -14,8 +14,9 @@ const displayName=(t)=>[t.assigned_first_name,t.assigned_last_name].filter(Boole
 
 export default function TaskDashboard({board=false,mine=false}){
  const {organization,organizationId}=useOutletContext(),location=useLocation(),navigate=useNavigate();
+ const [params]=useSearchParams();
  const [tasks,setTasks]=useState([]),[summary,setSummary]=useState({}),[members,setMembers]=useState([]);
- const [search,setSearch]=useState(""),[status,setStatus]=useState("ALL"),[priority,setPriority]=useState("ALL"),[assigned,setAssigned]=useState(""),[quickView,setQuickView]=useState("");
+ const [search,setSearch]=useState(""),[status,setStatus]=useState(params.get("status")||"ALL"),[priority,setPriority]=useState("ALL"),[assigned,setAssigned]=useState(""),[quickView,setQuickView]=useState(params.get("view")||"");
  const [busy,setBusy]=useState(true),[error,setError]=useState(""),[dragged,setDragged]=useState(null);
  const config=useCallback((params={})=>({...caseRequestConfig(organizationId),params:{organization:String(organizationId),...params}}),[organizationId]);
  const refresh=useCallback(async()=>{setBusy(true);try{

@@ -1,94 +1,65 @@
-import NotificationBell from "../components/NotificationBell.jsx";
+import { queryClient } from "../queryClient.js";
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import axiosInstance from "../api/axiosInstance.js";
-import FeedbackToast from "../components/FeedbackToast.jsx";
+import { useQuery } from "@tanstack/react-query";
+import api from "../api/axiosInstance.js";
+import NotificationBell from "../components/NotificationBell.jsx";
+import { Result, Section } from "./DashboardSuite.jsx";
+import { action, panel, url, useData, dateTime } from "../utils/dashboard.js";
 
-
-const Icon = ({ children, className = "h-5 w-5" }) => (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
-    {children}
-  </svg>
-)
-
-const Home = () => {
-  const [isLoggingOut, setIsLoggingOut] = useState(false);
-  const [logoutError, setLogoutError] = useState("");
-  const [user, setUser] = useState("");
-  const [organizationId, setOrganizationId] = useState("");
-  const navigate = useNavigate();
-
-
-  
-  useEffect(() => {
-    const fetchCurrentUser = async () => {
-      try {
-        const response = await axiosInstance.get("/auth/me");
-        console.log(response)
-        setUser(response.data.data);
-        const orgs = await axiosInstance.get("/organizations");
-        setOrganizationId(orgs.data.data?.[0]?.id || "");
-      } catch (error) {
-        if (error.response?.status === 401) {
-          navigate("/login", { replace: true });
-        }
-      }
-    };
-
-    fetchCurrentUser();
-  }, [navigate]);
-
-  const handleLogout = async () => {
-    setIsLoggingOut(true);
-    setLogoutError("");
-
-    try {
-      await axiosInstance.post("http://localhost:3000/auth/logout",{});
-      navigate("/login", { replace: true });
-    } catch (error) {
-      setLogoutError(
-        error.response?.data?.message || "Could not sign out. Please try again.",
-      );
-    } finally {
-      setIsLoggingOut(false);
-    }
-  };
-
-  return (
-    <main className="min-h-screen bg-[#f5f7fb] text-slate-900">
-      <div className="mx-auto min-h-screen max-w-[1600px] px-5 py-6 sm:px-8 lg:px-10 lg:py-9">
-        <header className="flex items-center justify-between gap-4">
-          <a href="/home" className="flex items-center gap-3" aria-label="Fintech home">
-            <span className="flex h-10 w-10 items-center justify-center rounded-[14px] bg-[#172554] text-sm font-black text-cyan-300 shadow-lg shadow-blue-950/15">F</span>
-            <span className="text-lg font-bold tracking-tight">Fintech<span className="text-indigo-600">.</span></span>
-          </a>
-          <div className="flex items-center gap-3"><NotificationBell organizationId={organizationId} /><button
-            type="button"
-            onClick={handleLogout}
-            disabled={isLoggingOut}
-            aria-label="Sign out"
-            title="Sign out"
-            className="flex h-10 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-600 transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 disabled:cursor-wait disabled:opacity-60"
-          >
-            <Icon><path d="M10 17l5-5-5-5M15 12H3" /><path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6" /></Icon>
-            <span className="hidden sm:inline">{isLoggingOut ? "Signing out…" : "Sign out"}</span>
-          </button></div>
-        </header>
-
-        <section className="mt-10">
-          <h1 className="mt-1 text-2xl font-bold tracking-tight">
-            Welcome {user?.first_name || "there"}
-          </h1>
-          <Link to="/organizations" className="mt-6 inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-indigo-600/20 transition hover:bg-indigo-700">
-            Manage organizations <span aria-hidden="true">→</span>
-          </Link>
-        </section>
-        {logoutError && (
-          <FeedbackToast message={logoutError} type="error" onDismiss={() => setLogoutError("")} />
-        )}
-      </div>
-    </main>
-  );
-};
-
-export default Home
+export function GlobalSearch() {
+ const [term,setTerm]=useState(""),[focused,setFocused]=useState(false);
+ const q=useQuery({queryKey:["global-search",term.trim()],queryFn:async()=> (await api.get("/home/search",{params:{q:term}})).data.data,enabled:term.trim().length>=2&&focused,staleTime:15000});
+ return <div className="relative w-full max-w-sm"><input type="search" aria-label="Search across organisations" placeholder="Search cases, clients, tasks…" value={term} onFocus={()=>setFocused(true)} onBlur={()=>setTimeout(()=>setFocused(false),180)} onChange={e=>setTerm(e.target.value)} className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm outline-none focus:border-indigo-500"/>
+ {focused&&term.trim().length>=2&&<div className="absolute left-0 right-0 top-12 z-50 rounded-xl border border-slate-200 bg-white p-2 shadow-xl"><Result query={q}>{rows=>rows.length?rows.map(r=><Link key={r.type+":"+r.id+":"+r.organizationId} onClick={()=>{setTerm("");setFocused(false);}} to={url(({case:"/cases/",client:"/clients/",task:"/tasks/"})[r.type]+r.id,r.organizationId)} className="block rounded-lg px-3 py-2 text-sm hover:bg-indigo-50"><strong>{r.label}</strong><span className="block text-xs capitalize text-slate-500">{r.type} · {r.organization}</span></Link>):<p className="p-3 text-sm text-slate-500">No results.</p>}</Result></div>}</div>;
+}
+export function AccountMenu({user,organizations=[],selected,onSelect}) {
+ const [open,setOpen]=useState(false),[error,setError]=useState("");const navigate=useNavigate();
+ const logout=async()=>{try{await api.post("/auth/logout");queryClient.clear();navigate("/login",{replace:true});}catch{setError("Could not sign out. Try again.");}};
+ const org=selected||organizations[0]?.id;
+ return <div className="flex items-center gap-2">{organizations.length>1&&<select aria-label="Select organisation" value={selected||""} onChange={e=>onSelect?.(e.target.value)} className="max-w-36 rounded-xl border border-slate-200 bg-white px-2 py-2 text-sm"><option value="">Organisation</option>{organizations.map(o=><option key={o.id} value={o.id}>{o.name}</option>)}</select>}
+ <NotificationBell organizationId={org}/><div className="relative"><button aria-expanded={open} onClick={()=>setOpen(!open)} className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold"><span className="flex h-7 w-7 items-center justify-center rounded-full bg-indigo-100 text-indigo-700">{(user?.first_name||"U")[0].toUpperCase()}</span><span className="hidden sm:block">{user?.first_name||"Account"}</span>⌄</button>
+ {open&&<div className="absolute right-0 top-12 z-50 w-52 rounded-xl border border-slate-200 bg-white p-2 shadow-xl"><Link to="/account" onClick={()=>setOpen(false)} className="block rounded-lg px-3 py-2 text-sm hover:bg-slate-50">My profile / Account settings</Link>{org&&<Link to={url("/notification-preferences",org)} className="block px-3 py-2 text-sm hover:bg-slate-50">Notification preferences</Link>}<button onClick={logout} className="w-full px-3 py-2 text-left text-sm text-rose-700">Log out</button>{error&&<p role="alert" className="p-2 text-xs text-rose-700">{error}</p>}</div>}</div></div>;
+}
+export default function Home() {
+ const me=useData(["me"],"/auth/me"),orgs=useData(["home","organizations"],"/home/organizations"),summary=useData(["home","summary"],"/home/summary"),schedule=useData(["home","schedule"],"/home/schedule"),invites=useData(["home","invitations"],"/home/invitations");
+ const deadlines=useData(["home","deadlines"],"/home/deadlines");
+ const navigate=useNavigate();
+ useEffect(()=>{if(me.error?.response?.status===401)navigate("/login",{replace:true});},[me.error,navigate]);
+ const [selected,setSelected]=useState("");
+ const [personalTarget,setPersonalTarget]=useState(null);
+ const list=orgs.data||[],chosen=selected||(list.length===1?String(list[0].id):"");
+ let ids=[]; try { ids=me.data?JSON.parse(localStorage.getItem("recent-cases:"+me.data.id)||"[]"):[]; } catch { /* Ignore invalid local state. */ }
+ const recent=useData(["home","recent",me.data?.id,ids.join(",")],"/home/recent-cases",{ids:ids.join(",")},Boolean(me.data));
+ const notifications=useQuery({queryKey:["home","notifications",list.map(o=>o.id).join(",")],enabled:list.length>0,queryFn:async()=>{const rows=await Promise.all(list.map(async o=>{const r=await api.get("/notifications",{headers:{"X-Organization-Id":String(o.id)},params:{organization:o.id,limit:5}});return (r.data.data||[]).map(n=>({...n,org:o}));}));return rows.flat().sort((a,b)=>new Date(b.created_at)-new Date(a.created_at)).slice(0,6);}});
+ const quick=[["Create case","/cases/new"],["Add client","/clients/new"],["Create task","/tasks/new"],["Schedule hearing","/cases/hearings/new"]];
+ return <div className="flex min-h-screen bg-[#f5f6fb] text-slate-900">
+ <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col bg-[#111936] p-5 text-white lg:flex">
+  <Link to="/home" className="mb-10 flex items-center gap-3 font-bold"><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-500">F</span>Fintech<span className="-ml-3 text-indigo-300">.</span></Link>
+  <p className="mb-3 px-3 text-[10px] font-bold uppercase tracking-widest text-slate-500">Personal workspace</p>
+  <nav aria-label="Personal navigation" className="space-y-2">
+   <Link to="/home" className="block rounded-xl bg-indigo-500 px-4 py-3 text-sm font-semibold">Home</Link>
+   <Link to="/organizations" className="block rounded-xl px-4 py-3 text-sm text-slate-300 hover:bg-white/10">My organisations</Link>
+   {chosen&&<Link to={url("/dashboard",chosen)} className="block rounded-xl px-4 py-3 text-sm text-slate-300 hover:bg-white/10">Organisation dashboard</Link>}
+   <Link to="/account" className="block rounded-xl px-4 py-3 text-sm text-slate-300 hover:bg-white/10">My profile</Link>
+  </nav>
+ </aside>
+ <main className="min-w-0 flex-1"><div className="mx-auto max-w-[1500px] px-4 py-5 sm:px-8 lg:px-10">
+ <header className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-5"><Link to="/home" className="flex items-center gap-3 font-bold"><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#111936] text-white">F</span><span>Fintech<span className="text-indigo-600">.</span></span></Link><GlobalSearch/><AccountMenu user={me.data} organizations={list} selected={chosen} onSelect={setSelected}/></header>
+ <section className="py-7"><p className="text-xs font-semibold uppercase tracking-widest text-indigo-600">{new Intl.DateTimeFormat("en-IN",{timeZone:"Asia/Kolkata",dateStyle:"full"}).format(new Date())}</p><h1 className="mt-2 text-3xl font-bold tracking-tight">Welcome, {me.data?.first_name||"there"}</h1><p className="mt-1 text-sm text-slate-500">Your work and organisations at a glance.</p></section>
+ <div className="mb-6"><Result query={summary}>{s=><div className="grid grid-cols-2 gap-3 lg:grid-cols-4">{[["My active cases",s.activeCases,"/cases/my",""],["Tasks due today",s.tasksToday,"/tasks/my","&view=today"],["Upcoming hearings",s.upcomingHearings,"/cases/hearings","&view=upcoming"],["Overdue tasks",s.overdueTasks,"/tasks/my","&status=OVERDUE"]].map(([label,count,path,extra])=><button key={label} onClick={()=>setPersonalTarget({label,path,extra})} className="rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-sm hover:border-indigo-300"><span className="text-xs font-medium text-slate-500">{label}</span><strong className="mt-1 block text-2xl text-slate-900">{count}</strong></button>)}</div>}</Result>
+ {personalTarget&&<div className="mt-3 rounded-xl border border-indigo-100 bg-white p-4"><div className="flex justify-between"><strong className="text-sm">Open {personalTarget.label.toLowerCase()} in an organisation</strong><button aria-label="Close organisation chooser" onClick={()=>setPersonalTarget(null)}>×</button></div><div className="mt-2 flex flex-wrap gap-2">{list.map(o=><Link key={o.id} to={url(personalTarget.path,o.id,personalTarget.extra)} className="rounded-lg bg-indigo-50 px-3 py-2 text-sm text-indigo-700">{o.name} →</Link>)}{!list.length&&<p className="text-sm text-slate-500">Create or join an organisation first.</p>}</div></div>}</div>
+ <section className={panel+" mb-6"}><div className="mb-4 flex items-center justify-between gap-3"><h2 className="text-lg font-semibold">My organisations</h2><Link to="/organizations?create=1" className={action}>+ Create organisation</Link></div>
+ <Result query={orgs}>{rows=>rows.length?<div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{rows.map(o=><article key={o.id} className="rounded-2xl border border-slate-200 bg-slate-50/50 p-4"><div className="flex items-center gap-3"><span className="flex h-11 w-11 items-center justify-center rounded-xl bg-indigo-100 font-bold text-indigo-700">{o.name.split(" ").slice(0,2).map(w=>w[0]).join("").toUpperCase()}</span><div><h3 className="font-semibold">{o.name}</h3><p className="text-xs capitalize text-slate-500">{o.role}</p></div></div><p className="my-4 text-sm text-slate-600">{o.members} members · {o.summary.activeCases} permitted active cases</p><Link to={url("/dashboard",o.id)} className={action}>Open workspace →</Link></article>)}</div>:<div className="rounded-xl bg-indigo-50 p-5"><h3 className="font-semibold">Set up your first workspace</h3><p className="mt-1 text-sm text-slate-600">Create an organisation or accept an invitation from your email.</p><Link to="/organizations" className="mt-3 inline-block text-sm font-semibold text-indigo-700">Get started →</Link></div>}</Result></section>
+ <section className={panel+" mb-6"}><h2 className="font-semibold">Quick actions</h2><p className="mt-1 text-xs text-slate-500">Select an organisation to create work in its workspace.</p><div className="mt-3 flex flex-wrap gap-2"><select aria-label="Organisation for quick actions" value={chosen} onChange={e=>setSelected(e.target.value)} className="rounded-xl border border-slate-200 px-3 py-2 text-sm"><option value="">Select organisation</option>{list.map(o=><option key={o.id} value={o.id}>{o.name}</option>)}</select>{quick.filter(([,path])=>path!=="/tasks/new"||["owner","admin"].includes(list.find(o=>String(o.id)===String(chosen))?.role)).map(([label,path])=>chosen?<Link key={label} to={url(path,chosen)} className="rounded-xl bg-indigo-50 px-3 py-2 text-sm font-semibold text-indigo-700">{label}</Link>:<span key={label} className="rounded-xl bg-slate-100 px-3 py-2 text-sm text-slate-400">{label}</span>)}</div></section>
+ <div className="grid gap-5 lg:grid-cols-2"><Section title="Today's schedule"><Result query={schedule}>{rows=>rows.length?rows.map(r=><Link key={r.type+r.organizationId+r.id} to={url((r.type==="Task"?"/tasks/":"/cases/hearings/")+r.id,r.organizationId)} className="block border-b border-slate-100 py-3 text-sm"><strong>{r.title}</strong><p className="text-xs text-slate-500">{dateTime(r.time)} · {r.organization} · {r.type}</p></Link>):<p className="text-sm text-slate-500">Nothing scheduled for today.</p>}</Result></Section>
+ <Section title="Recent notifications"><Result query={notifications}>{rows=>rows.length?rows.map(n=><Link key={n.id} to={url("/notifications",n.org.id)} className="block border-b border-slate-100 py-3 text-sm"><strong>{n.title}</strong><p className="text-xs text-slate-500">{n.org.name} · {n.message}</p></Link>):<p className="text-sm text-slate-500">No recent notifications.</p>}</Result></Section>
+ <Section title="Recently viewed cases"><Result query={recent}>{rows=>rows.length?rows.map(r=><Link key={r.id} to={url("/cases/"+r.id,r.organization_id)} className="block py-2 text-sm text-indigo-700">{r.case_number} · {r.case_title} · {r.organization}</Link>):<p className="text-sm text-slate-500">Cases you open will appear here.</p>}</Result></Section>
+ <Section title="Upcoming deadlines"><Result query={deadlines}>{rows=>rows.length?rows.map(r=><Link key={r.organizationId+":"+r.id} to={url("/tasks/"+r.id,r.organizationId)} className="block border-b border-slate-100 py-2 text-sm"><strong>{r.title}</strong><p className="text-xs text-slate-500">{r.organization} · {dateTime(r.due_at)}</p></Link>):<p className="text-sm text-slate-500">No upcoming deadlines.</p>}</Result></Section>
+ <Section title="Pending invitations"><Result query={invites}>{rows=>rows.length?rows.map(r=><p key={r.id} className="py-2 text-sm">{r.name} · {r.role} — open your invitation email to accept.</p>):<p className="text-sm text-slate-500">No pending invitations.</p>}</Result></Section></div>
+ </div></main></div>;
+}
+export function AccountPage(){
+ const me=useData(["me"],"/auth/me"),orgs=useData(["home","organizations"],"/home/organizations");
+ return <main className="mx-auto max-w-2xl space-y-5 p-6"><Link to="/home" className="text-sm text-indigo-700">← Home</Link><section className={panel}><h1 className="text-2xl font-bold">My profile</h1><Result query={me}>{u=><div className="mt-4 text-sm"><p>{u.first_name} {u.last_name}</p><p className="text-slate-500">{u.email}</p></div>}</Result><h2 className="mt-6 font-semibold">Account settings</h2><p className="mt-2 text-sm text-slate-500">Manage your notification preferences for each organisation.</p><Result query={orgs}>{rows=>rows.map(o=><Link key={o.id} to={url("/notification-preferences",o.id)} className="block py-2 text-sm text-indigo-700">{o.name} preferences →</Link>)}</Result></section></main>;
+}

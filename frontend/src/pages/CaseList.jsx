@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate, useOutletContext } from "react-router-dom";
+import { Link, useNavigate, useOutletContext, useSearchParams } from "react-router-dom";
 import axiosInstance from "../api/axiosInstance.js";
 import SearchableSelect from "../components/SearchableSelect.jsx";
 import { caseRequestConfig, formatCaseDate, formatCaseStatus } from "../utils/caseManagement.js";
@@ -11,8 +11,9 @@ const statusOptions = [{ value: "ALL", label: "All statuses" }, { value: "ACTIVE
 export default function CaseList({ mine = false }) {
   const { organization, organizationId, workspaceUrl } = useOutletContext();
   const navigate = useNavigate();
+  const [params] = useSearchParams();
   const [search, setSearch] = useState("");
-  const [filters, setFilters] = useState({ client_id: "", case_type: "", stage: "", assigned_to_user_id: "", status: "ALL" });
+  const [filters, setFilters] = useState({ client_id: "", case_type: "", stage: "", assigned_to_user_id: "", status: ["ACTIVE","CLOSED","ON_HOLD","ARCHIVED"].includes(params.get("status")) ? params.get("status") : "ALL" });
   const [options, setOptions] = useState({ clients: [], members: [], stages: [] });
   const [result, setResult] = useState({ key: "", cases: [], pagination: null, error: "" });
   const [offset, setOffset] = useState(0);

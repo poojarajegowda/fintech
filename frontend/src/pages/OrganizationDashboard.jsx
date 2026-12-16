@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import axiosInstance from "../api/axiosInstance.js";
 import FeedbackToast from "../components/FeedbackToast.jsx";
 
@@ -47,7 +48,8 @@ const OrganizationDashboard = ({ organization, organizations, onSelectOrganizati
   const [members, setMembers] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isInviteOpen, setIsInviteOpen] = useState(false);
-  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [params, setParams] = useSearchParams();
+  const [isSettingsOpen, setIsSettingsOpen] = useState(params.get("settings") === "1");
   const [activeMenuId, setActiveMenuId] = useState(null);
   const [isSendingInvitation, setIsSendingInvitation] = useState(false);
   const [savingMembershipId, setSavingMembershipId] = useState(null);
@@ -307,7 +309,7 @@ const OrganizationDashboard = ({ organization, organizations, onSelectOrganizati
         </div>
       )}
 
-      {isSettingsOpen && <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4"><section role="dialog" aria-modal="true" aria-labelledby="organization-settings-title" className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl"><div className="flex items-start justify-between"><div><p className="text-xs font-bold uppercase tracking-wider text-indigo-600">Organization</p><h2 id="organization-settings-title" className="mt-2 text-xl font-bold">Organization settings</h2></div><button type="button" aria-label="Close settings" onClick={() => setIsSettingsOpen(false)} className="rounded-lg p-2 text-slate-400 hover:bg-slate-100"><Icon><path d="m6 6 12 12M18 6 6 18" /></Icon></button></div><dl className="mt-6 space-y-4 text-sm"><div><dt className="text-slate-500">Organization name</dt><dd className="mt-1 font-semibold text-slate-900">{organization.name}</dd></div><div><dt className="text-slate-500">Your role</dt><dd className="mt-1"><RoleBadge role={organization.role} /></dd></div><div><dt className="text-slate-500">Created</dt><dd className="mt-1 font-semibold text-slate-900">{createdAt}</dd></div></dl><button type="button" onClick={() => setIsSettingsOpen(false)} className="mt-7 w-full rounded-xl bg-indigo-600 px-4 py-3 text-sm font-semibold text-white hover:bg-indigo-700">Done</button></section></div>}
+      {isSettingsOpen && <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4"><section role="dialog" aria-modal="true" aria-labelledby="organization-settings-title" className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl"><div className="flex items-start justify-between"><div><p className="text-xs font-bold uppercase tracking-wider text-indigo-600">Organization</p><h2 id="organization-settings-title" className="mt-2 text-xl font-bold">Organization settings</h2></div><button type="button" aria-label="Close settings" onClick={() => { setIsSettingsOpen(false); if (params.has("settings")) { const next = new URLSearchParams(params); next.delete("settings"); setParams(next, { replace: true }); } }} className="rounded-lg p-2 text-slate-400 hover:bg-slate-100"><Icon><path d="m6 6 12 12M18 6 6 18" /></Icon></button></div><dl className="mt-6 space-y-4 text-sm"><div><dt className="text-slate-500">Organization name</dt><dd className="mt-1 font-semibold text-slate-900">{organization.name}</dd></div><div><dt className="text-slate-500">Your role</dt><dd className="mt-1"><RoleBadge role={organization.role} /></dd></div><div><dt className="text-slate-500">Created</dt><dd className="mt-1 font-semibold text-slate-900">{createdAt}</dd></div></dl><button type="button" onClick={() => { setIsSettingsOpen(false); if (params.has("settings")) { const next = new URLSearchParams(params); next.delete("settings"); setParams(next, { replace: true }); } }} className="mt-7 w-full rounded-xl bg-indigo-600 px-4 py-3 text-sm font-semibold text-white hover:bg-indigo-700">Done</button></section></div>}
     </div>
   );
 };

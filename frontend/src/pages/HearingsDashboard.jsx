@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useOutletContext } from "react-router-dom";
+import { Link, useOutletContext, useSearchParams } from "react-router-dom";
 import axiosInstance from "../api/axiosInstance.js";
 import SearchableSelect from "../components/SearchableSelect.jsx";
 import { caseRequestConfig } from "../utils/caseManagement.js";
@@ -33,7 +33,8 @@ export default function HearingsDashboard() {
   const [cases, setCases] = useState([]);
   const [timezone, setTimezone] = useState("Asia/Kolkata");
   const [search, setSearch] = useState("");
-  const [viewFilter, setViewFilter] = useState("");
+  const [params] = useSearchParams();
+  const [viewFilter, setViewFilter] = useState(params.get("view") || "");
   const [assignedTo, setAssignedTo] = useState("");
   const [status, setStatus] = useState("ALL");
   const [caseId, setCaseId] = useState("");

@@ -2,6 +2,7 @@ import { createServer } from "node:http";
 import { attachNotificationSocket } from "./services/notificationSocket.js";
 import { startNotificationWorker } from "./services/notificationWorker.js";
 import { notificationRouter, preferencesRouter, activityRouter } from "./routes/notificationRouter.js";
+import { homeRouter, dashboardRouter } from "./routes/dashboardRouter.js";
 import express from "express"
 import dotenv from "dotenv"
 import authRouter from "./routes/authRouter.js";
@@ -37,6 +38,8 @@ app.use("/auth",authRouter);
 app.use("/auth",profileRouter);
 app.use("/auth",passwordRouter);
 app.use("/organizations", organizationRouter);
+app.use("/home", homeRouter);
+app.use("/organizations", dashboardRouter);
 app.use("/clients", clientRouter);
 app.use("/cases", caseRouter);
 app.use("/case-stages", caseStageRouter);

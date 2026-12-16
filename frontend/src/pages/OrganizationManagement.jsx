@@ -60,6 +60,7 @@ const OrganizationManagement = () => {
   const [notice, setNotice] = useState(location.state?.notice || "");
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
+  const creatingOrganization = searchParams.get("create") === "1";
   const requestedOrganizationId = searchParams.get("organization") || "";
 
   useEffect(() => {
@@ -102,6 +103,7 @@ const OrganizationManagement = () => {
       setSelectedOrganizationId(String(data.data.id));
       setOrganizationName("");
       setNotice("Your organization is ready.");
+      if (creatingOrganization) navigate("/dashboard?organization=" + data.data.id);
     } catch (requestError) {
       setError(requestError.response?.data?.message || "Could not create the organization.");
     } finally {
@@ -196,7 +198,7 @@ const OrganizationManagement = () => {
 
           {isLoading ? (
             <section className="w-full max-w-xl rounded-2xl border border-white bg-white/90 p-8 text-center text-sm text-slate-500 shadow-xl shadow-indigo-900/5">Loading your organization…</section>
-          ) : organizations.length === 0 ? (
+          ) : organizations.length === 0 || creatingOrganization ? (
             <section className="w-full max-w-xl rounded-2xl border border-white bg-white/95 px-6 py-7 shadow-xl shadow-indigo-900/5 sm:px-10 sm:py-8">
               <CreateOrganizationIllustration />
               <div className="mx-auto mt-2 max-w-sm text-center">
