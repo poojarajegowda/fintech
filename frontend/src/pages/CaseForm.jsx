@@ -28,6 +28,9 @@ export default function CaseForm() {
   const [saving, setSaving] = useState(false);
   const [stages, setStages] = useState([]);
   const [currentStageId, setCurrentStageId] = useState("");
+  const [stageLoadError, setStageLoadError] = useState("");
+  const [stageLoading, setStageLoading] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState({});
 
   useEffect(() => {
     let active = true;
@@ -63,20 +66,36 @@ export default function CaseForm() {
   useEffect(() => {
     if (!form.case_type) { setStages([]); return undefined; }
     let active = true;
+    setStageLoading(true);
+    setStageLoadError("");
+    setStages([]);
     axiosInstance.get("/case-stages", { ...caseRequestConfig(organizationId), params: { case_type: form.case_type, include_inactive: "true" } })
       .then(({ data }) => { if (active) setStages(data.data || []); })
-      .catch(() => { if (active) setStages([]); });
+      .catch(() => { if (active) setStageLoadError("Could not load stages for this case type. Refresh the page to try again."); })
+      .finally(() => { if (active) setStageLoading(false); });
     return () => { active = false; };
   }, [organizationId, form.case_type]);
 
-  const update = (event) => { setForm((current) => ({ ...current, [event.target.name]: event.target.value })); setError(""); };
+  const clearFieldError = (name) => { setFieldErrors((current) => { const next = { ...current }; delete next[name]; return next; }); setError(""); };
+  const update = (event) => { setForm((current) => ({ ...current, [event.target.name]: event.target.value })); clearFieldError(event.target.name); };
   const submit = async (event) => {
-    event.preventDefault(); setError(""); setSaving(true);
-    if ((!editing && (!form.client_id || !currentStageId)) || !form.case_type || !form.authority || !form.assigned_to_user_id || !form.priority || (!editing && !form.status)) {
-      setError("Choose a client, case type, authority, stage, assignee, priority and status before saving.");
-      setSaving(false);
+    event.preventDefault(); setError("");
+    const missing = {};
+    if (!editing && !form.client_id) missing.client_id = "Select a client from the list.";
+    if (!form.case_type.trim()) missing.case_type = "Select or enter a case type.";
+    if (!form.authority.trim()) missing.authority = "Select or enter an authority.";
+    if (!editing && !stages.some((stage) => stage.is_active && String(stage.id) === currentStageId)) missing.current_stage = "Select an active configured stage.";
+    if (!form.assigned_to_user_id) missing.assigned_to_user_id = "Select a primary employee.";
+    if (!form.priority) missing.priority = "Select a priority.";
+    if (!editing && !form.status) missing.status = "Select a status.";
+    setFieldErrors(missing);
+    if (Object.keys(missing).length) {
+      setError("Complete the highlighted fields before saving.");
+      const ids = { current_stage: "current-stage-select" };
+      document.getElementById(ids[Object.keys(missing)[0]] || Object.keys(missing)[0])?.focus();
       return;
     }
+    setSaving(true);
     const payload = editing ? {
       case_title: form.case_title, case_type: form.case_type, assessment_year: form.assessment_year, authority: form.authority,
       authority_reference: form.authority_reference,
@@ -96,9 +115,9 @@ export default function CaseForm() {
   if (loading) return <div role="status" className="rounded-2xl bg-white p-8 text-center text-sm text-slate-500">Loading case details…</div>;
   if (editing && !canManage) return <section className={sections}><h1 className="text-xl font-semibold">Case can’t be edited</h1><p className="mt-2 text-sm text-slate-500">You need permission to manage this case, and archived cases must be restored first.</p>{error && <p role="alert" className="mt-3 text-sm text-rose-700">{error}</p>}<Link to={workspaceUrl(organizationId, `/${caseId}`)} className="mt-5 inline-flex rounded-xl bg-indigo-600 px-4 py-3 text-sm font-semibold text-white">Return to case</Link></section>;
 
-  const label = (text, name, control, required = false) => <div><label htmlFor={name} className="block text-sm font-medium text-slate-700">{text}{required && <span className="text-rose-500"> *</span>}</label>{control}</div>;
+  const label = (text, name, control, required = false) => <div><label htmlFor={name} className="block text-sm font-medium text-slate-700">{text}{required && <span className="text-rose-500"> *</span>}</label>{control}{fieldErrors[name] && <p className="mt-1 text-xs text-rose-700">{fieldErrors[name]}</p>}</div>;
   const input = (name, props = {}) => <input id={name} name={name} value={form[name] ?? ""} onChange={update} required={props.required} placeholder={props.placeholder} className={fieldClass} />;
-  const searchable = (name, options, placeholder, allowCustom = false) => <SearchableSelect id={name} label={name.replaceAll("_", " ")} value={form[name]} options={options} placeholder={placeholder} allowCustom={allowCustom} onChange={(value) => { setForm((current) => ({ ...current, [name]: value, ...(name === "case_type" ? { current_stage: "" } : {}) })); if (name === "case_type") setCurrentStageId(""); setError(""); }} />;
+  const searchable = (name, options, placeholder, allowCustom = false) => <SearchableSelect id={name} label={name.replaceAll("_", " ")} value={form[name]} options={options} placeholder={placeholder} allowCustom={allowCustom} onChange={(value) => { setForm((current) => ({ ...current, [name]: value, ...(name === "case_type" ? { current_stage: "" } : {}) })); if (name === "case_type") { setCurrentStageId(""); clearFieldError("current_stage"); } clearFieldError(name); }} />;
   const changePrimary = (value) => {
     const previousPrimary = form.assigned_to_user_id;
     const previousPrimaryIsActive = members.some((member) => String(member.id) === String(previousPrimary));
@@ -109,7 +128,7 @@ export default function CaseForm() {
         ? [...new Set([...withoutNewPrimary, previousPrimary])]
         : withoutNewPrimary;
     });
-    setError("");
+    clearFieldError("assigned_to_user_id");
   };
   const backUrl = workspaceUrl(organizationId, editing ? `/${caseId}` : "");
   return <section className="mx-auto max-w-5xl">
@@ -118,20 +137,20 @@ export default function CaseForm() {
     {error && <p role="alert" className="mt-5 rounded-xl bg-rose-50 p-4 text-sm text-rose-700">{error}</p>}
     <form onSubmit={submit} className="mt-6 space-y-5">
       {!editing && <section className={sections}><div className="mb-5 border-b border-slate-100 pb-4"><h2 className="text-sm font-bold uppercase tracking-[0.12em]">Basic information</h2><p className="mt-1 text-xs text-slate-400">Link this matter to an existing organization client.</p></div><div className="grid gap-5 sm:grid-cols-2">
-        {label("Client", "client_id", searchable("client", clients.map((client) => ({ value: String(client.id), label: client.client_name })), "Select a client"), true)}
+        {label("Client", "client_id", searchable("client_id", clients.map((client) => ({ value: String(client.id), label: client.client_name })), "Select a client"), true)}
         {label("Case number", "case_number", input("case_number", { required: true, placeholder: "e.g. IT-2026-001" }), true)}
-      </div><div className="mt-5 grid gap-5 sm:grid-cols-2">{label("Case title", "case_title", input("case_title", { required: true, placeholder: "Brief description of the matter" }), true)}{label("Case type", "case_type", searchable("case type", caseTypeOptions, "Select or enter a case type", true), true)}</div><div className="mt-5">{label("Assessment year", "assessment_year", input("assessment_year", { required: true, placeholder: "2025-26" }), true)}<p className="mt-1 text-xs text-slate-400">Use the format YYYY-YY.</p></div><div className="mt-5">{label("Description", "description", <textarea id="description" name="description" rows="4" value={form.description} onChange={update} placeholder="Matter background and key details" className={fieldClass}/>)}</div></section>}
+      </div><div className="mt-5 grid gap-5 sm:grid-cols-2">{label("Case title", "case_title", input("case_title", { required: true, placeholder: "Brief description of the matter" }), true)}{label("Case type", "case_type", searchable("case_type", caseTypeOptions, "Select or enter a case type", true), true)}</div><div className="mt-5">{label("Assessment year", "assessment_year", input("assessment_year", { required: true, placeholder: "2025-26" }), true)}<p className="mt-1 text-xs text-slate-400">Use the format YYYY-YY.</p></div><div className="mt-5">{label("Description", "description", <textarea id="description" name="description" rows="4" value={form.description} onChange={update} placeholder="Matter background and key details" className={fieldClass}/>)}</div></section>}
       {editing && <section className={sections}><div className="mb-5 border-b border-slate-100 pb-4"><h2 className="text-sm font-bold uppercase tracking-[0.12em]">Case details</h2><p className="mt-1 text-xs text-slate-400">{form.case_title}</p></div><div className="grid gap-5 sm:grid-cols-2">{label("Case title", "case_title", input("case_title", { required: true }), true)}<div><span className="block text-sm font-medium text-slate-700">Case type</span><p className="mt-3 text-sm text-slate-700">{form.case_type}</p><p className="mt-1 text-xs text-slate-400">Case type is kept with its configured stage workflow.</p></div>{label("Assessment year", "assessment_year", input("assessment_year", { required: true, placeholder: "2025-26" }), true)}{label("Description", "description", <textarea id="description" name="description" rows="3" value={form.description} onChange={update} className={fieldClass}/>)}</div></section>}
       <section className={sections}><div className="mb-5 border-b border-slate-100 pb-4"><h2 className="text-sm font-bold uppercase tracking-[0.12em]">Authority information</h2><p className="mt-1 text-xs text-slate-400">Record the forum and current procedural stage.</p></div><div className="grid gap-5 sm:grid-cols-2">
-        {label("Authority / forum", "authority", searchable("authority or forum", authorityOptions, "Select or enter an authority", true), true)}
+        {label("Authority / forum", "authority", searchable("authority", authorityOptions, "Select or enter an authority", true), true)}
         {label("Reference number", "authority_reference", input("authority_reference", { placeholder: "Authority reference (optional)" }))}
-        {!editing ? <div><label htmlFor="current-stage-select" className="block text-sm font-medium text-slate-700">Initial stage <span className="text-rose-500">*</span></label><SearchableSelect id="current-stage-select" label="initial stage" value={currentStageId} options={stages.filter((stage) => stage.is_active).map((stage) => ({ value: String(stage.id), label: stage.stage_name }))} placeholder="Select a configured stage" onChange={(value) => { setCurrentStageId(String(value)); setForm((current) => ({ ...current, current_stage: stages.find((stage) => String(stage.id) === String(value))?.stage_name || "" })); }} disabled={!stages.some((stage) => stage.is_active)} />{!stages.some((stage) => stage.is_active) && <p className="mt-2 text-xs text-amber-700">No active stages for this case type. <Link to={workspaceUrl(organizationId, "/stages")} className="font-semibold underline">Configure stages</Link> first.</p>}</div> : <div><span className="block text-sm font-medium text-slate-700">Current stage</span><p className="mt-3 text-sm text-slate-700">{form.current_stage || "—"} · <Link to={workspaceUrl(organizationId, `/${caseId}`)} className="font-semibold text-indigo-700">Update stage from case history</Link></p></div>}
+        {!editing ? <div><label htmlFor="current-stage-select" className="block text-sm font-medium text-slate-700">Initial stage <span className="text-rose-500">*</span></label><SearchableSelect id="current-stage-select" label="initial stage" value={currentStageId} options={stages.filter((stage) => stage.is_active).map((stage) => ({ value: String(stage.id), label: stage.stage_name }))} placeholder={stageLoading ? "Loading stages…" : "Select a configured stage"} onChange={(value) => { setCurrentStageId(String(value)); clearFieldError("current_stage"); setForm((current) => ({ ...current, current_stage: stages.find((stage) => String(stage.id) === String(value))?.stage_name || "" })); }} disabled={!stages.some((stage) => stage.is_active)} />{fieldErrors.current_stage && <p className="mt-1 text-xs text-rose-700">{fieldErrors.current_stage}</p>}{stageLoadError && <p role="alert" className="mt-2 text-xs text-rose-700">{stageLoadError}</p>}{!stageLoading && !stageLoadError && !stages.some((stage) => stage.is_active) && <p className="mt-2 text-xs text-amber-700">No active stages for this case type. <Link to={workspaceUrl(organizationId, "/stages")} className="font-semibold underline">Configure stages</Link> first.</p>}</div> : <div><span className="block text-sm font-medium text-slate-700">Current stage</span><p className="mt-3 text-sm text-slate-700">{form.current_stage || "—"} · <Link to={workspaceUrl(organizationId, `/${caseId}`)} className="font-semibold text-indigo-700">Update stage from case history</Link></p></div>}
       </div></section>
       <section className={sections}><div className="mb-5 border-b border-slate-100 pb-4"><h2 className="text-sm font-bold uppercase tracking-[0.12em]">Assignment and status</h2><p className="mt-1 text-xs text-slate-400">Choose an active organization member responsible for the matter.</p></div><div className="grid gap-5 sm:grid-cols-2">
         {label("Priority", "priority", searchable("priority", priorityOptions, "Select priority"))}
         {!editing && label("Status", "status", searchable("status", statusOptions, "Select status"))}
       </div></section>
-      <CaseTeamPicker members={members} primaryId={form.assigned_to_user_id} supportingIds={supportingIds} onPrimaryChange={changePrimary} onSupportingChange={setSupportingIds} />
+      <CaseTeamPicker members={members} primaryId={form.assigned_to_user_id} supportingIds={supportingIds} onPrimaryChange={changePrimary} onSupportingChange={setSupportingIds} />{fieldErrors.assigned_to_user_id && <p className="text-xs text-rose-700">{fieldErrors.assigned_to_user_id}</p>}
       <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end"><Link to={backUrl} className="rounded-xl border border-slate-200 px-5 py-3 text-center text-sm font-semibold text-slate-600 hover:bg-slate-50">Cancel</Link><button type="submit" disabled={saving} className="rounded-xl bg-indigo-600 px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-indigo-600/20 hover:bg-indigo-700 disabled:opacity-60">{saving ? "Saving…" : editing ? "Save changes" : "Create case"}</button></div>
     </form>
   </section>;
