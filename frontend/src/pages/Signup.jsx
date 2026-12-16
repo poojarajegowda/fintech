@@ -1,3 +1,4 @@
+import caseIllustration from "../assets/firmora-case.svg";
 import { tagline } from "../brand.js";
 import FirmoraLogo from "../components/FirmoraLogo.jsx";
 import { useState } from "react";
@@ -60,7 +61,7 @@ const Signup = () => {
   return (
     <main className="min-h-screen bg-slate-50 px-4 py-8 sm:px-6 lg:px-8">
       <div className="mx-auto flex min-h-[calc(100vh-4rem)] w-full max-w-5xl items-center justify-center">
-        <div className="grid w-full overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-xl shadow-slate-900/5 lg:min-h-640px lg:grid-cols-[0.9fr_1.1fr]">
+        <div className="grid w-full overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-xl shadow-slate-900/5 lg:min-h-[640px] lg:grid-cols-[0.9fr_1.1fr]">
           <aside className="relative hidden flex-col justify-between overflow-hidden bg-[#101a3a] p-10 text-white lg:flex xl:p-12">
             <div aria-hidden="true" className="absolute -bottom-32 -right-28 h-80 w-80 rounded-full bg-indigo-500/20 blur-3xl" />
 
@@ -68,7 +69,15 @@ const Signup = () => {
               <FirmoraLogo dark />
             </Link>
 
-            <div className="relative max-w-md py-12">
+            <img
+              src={caseIllustration}
+              alt=""
+              width="360"
+              height="250"
+              className="relative my-5 w-full max-w-[340px] self-center"
+            />
+
+            <div className="relative max-w-md">
               <p className="mb-4 text-xs font-semibold uppercase tracking-[0.18em] text-cyan-200">Practice management for CA firms</p>
               <h2 className="text-4xl font-semibold leading-[1.12] tracking-tight xl:text-[2.75rem]">
                 {tagline}
