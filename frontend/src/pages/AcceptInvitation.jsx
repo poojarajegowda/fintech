@@ -1,3 +1,4 @@
+import { tagline } from "../brand.js";
 import FirmoraLogo from "../components/FirmoraLogo.jsx";
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
@@ -98,9 +99,9 @@ const AcceptInvitation = () => {
             <span className="mb-5 flex h-12 w-12 items-center justify-center rounded-2xl border border-white/10 bg-white/10 text-cyan-200">
               <Icon className="h-6 w-6"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="m19 8 2 2-4 4-2-2" /></Icon>
             </span>
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-cyan-200">A place for your team</p>
-            <h1 className="mt-3 text-3xl font-semibold leading-tight tracking-tight sm:text-4xl">Work better, together.</h1>
-            <p className="mt-4 max-w-sm text-sm leading-6 text-slate-300">Join your organization’s secure workspace and get started with your team.</p>
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-cyan-200">Firmora invitation</p>
+            <h1 className="mt-3 text-3xl font-semibold leading-tight tracking-tight sm:text-4xl">{tagline}</h1>
+            <p className="mt-4 max-w-sm text-sm leading-6 text-slate-300">Join your firm on Firmora to work on cases and track deadlines with your team.</p>
           </div>
 
           <p className="relative hidden text-xs text-slate-400 lg:block">You’re in control. Membership begins only after you accept.</p>

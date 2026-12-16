@@ -1,3 +1,4 @@
+import { tagline } from "../brand.js";
 import FirmoraLogo from "../components/FirmoraLogo.jsx";
 import NotificationBell from "../components/NotificationBell.jsx";
 import { useEffect, useState } from "react";
@@ -79,6 +80,7 @@ const Home = () => {
           <h1 className="mt-1 text-2xl font-bold tracking-tight">
             Welcome {user?.first_name || "there"}
           </h1>
+          <p className="mt-2 text-slate-600">{tagline}</p>
           <Link to="/organizations" className="mt-6 inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-indigo-600/20 transition hover:bg-indigo-700">
             Manage organizations <span aria-hidden="true">→</span>
           </Link>

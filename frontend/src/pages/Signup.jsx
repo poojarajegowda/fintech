@@ -1,3 +1,4 @@
+import { tagline } from "../brand.js";
 import FirmoraLogo from "../components/FirmoraLogo.jsx";
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
@@ -68,22 +69,21 @@ const Signup = () => {
             </Link>
 
             <div className="relative max-w-md py-12">
-              <p className="mb-4 text-xs font-semibold uppercase tracking-[0.18em] text-cyan-200">Your money, moving forward</p>
+              <p className="mb-4 text-xs font-semibold uppercase tracking-[0.18em] text-cyan-200">Practice management for CA firms</p>
               <h2 className="text-4xl font-semibold leading-[1.12] tracking-tight xl:text-[2.75rem]">
-                A simpler way to manage your finances.
+                {tagline}
               </h2>
               <p className="mt-5 max-w-sm text-base leading-7 text-slate-300">
-                Create your account and verify your email to get started.
+                Create or join a firm on Firmora to manage clients, assign cases and track deadlines with your team.
               </p>
             </div>
-
-            <p className="relative text-xs text-slate-400">Secure signup. A clearer view of your money.</p>
           </aside>
 
           <section className="flex items-center justify-center px-6 py-10 sm:px-12 lg:px-12 xl:px-16">
             <div className="w-full max-w-md">
-              <Link to="/signup" className="mb-10 inline-flex items-center gap-2 rounded focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-indigo-600 lg:hidden">
+              <Link to="/signup" className="mb-10 inline-flex flex-col items-start gap-2 rounded focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-indigo-600 lg:hidden">
                 <FirmoraLogo />
+                <span className="text-sm text-slate-600">{tagline}</span>
               </Link>
 
               <div className="mb-7">
