@@ -30,10 +30,6 @@
     @apply bg-indigo-50 font-semibold text-indigo-700;
   }
 
-  .member-role option[value="member"]:checked {
-    @apply bg-violet-50 text-indigo-700;
-  }
-
   .member-role option:is(:hover, :focus-visible) {
     @apply bg-indigo-100;
   }

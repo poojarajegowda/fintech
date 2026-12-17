@@ -286,7 +286,7 @@ const OrganizationDashboard = ({ organization, selectedTab, onSelectTab, search,
                       </td>
                       <td className="sm:px-3">
                         {member.role === "owner" || !member.can_change_role ? <RoleBadge role={member.role} /> :
-                          <div className={`relative inline-flex items-center rounded-full ${member.role === "member" ? "bg-violet-50 text-indigo-700" : roleTone[member.role]}`}>
+                          <div className={`relative inline-flex items-center rounded-full ${roleTone[member.role]}`}>
                             <Icon className="pointer-events-none absolute left-2 size-4 sm:left-3">
                               {member.role === "admin" ? <path d="M12 2 4 5v6q0 7 8 11 8-4 8-11V5zM9 12l2 2 4-4" /> :
                                 <><circle cx="12" cy="8" r="4" /><path d="M4 21a8 7 0 0 1 16 0" /></>}
