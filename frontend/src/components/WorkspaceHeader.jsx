@@ -59,19 +59,19 @@ function WorkspaceName({ org }) {
   </span>;
 }
 
-export function WorkspaceSwitcher({ organization, organizations, invitations, onJoined }) {
+function WorkspaceSwitcher({ organization, organizations, invitations, onJoined }) {
   const { open, setOpen, container } = useDropdown();
   const dialog = useRef(null);
   const home = organization ? `/organizations?organization=${organization.id}` : "/organizations";
-  return <div {...container} className="relative mt-4 shrink-0">
+  return <div {...container} className="relative mr-auto shrink-0 md:w-48 lg:w-56 xl:w-64">
     <button type="button" aria-label={`Select workspace, ${organization ? workspaceName(organization) : "no workspace"}`} aria-expanded={open}
       onClick={() => setOpen(!open)}
-      className="flex w-full items-center justify-center gap-3 rounded-xl border border-white/15 bg-white/5 px-2.5 py-2.5 hover:bg-white/10">
-      <Icon name={organization?.is_personal ? "person" : "firm"} className="size-5 text-indigo-200" />
-      <span className="hidden min-w-0 flex-1 sm:flex">{organization ? <WorkspaceName org={organization} /> : "Workspaces"}</span>
-      <Icon name="chevron" className={`hidden size-4 sm:block ${open ? "rotate-180" : ""}`} />
+      className="flex w-full items-center justify-center h-10 gap-1 rounded-xl border border-slate-200 bg-white px-2 text-slate-800 transition hover:border-indigo-300 hover:bg-indigo-50 focus-visible:outline-indigo-600 md:h-13 md:gap-3 md:px-3">
+      <Icon name={organization?.is_personal ? "person" : "firm"} className="size-5 text-indigo-600" />
+      <span className="hidden min-w-0 flex-1 md:flex">{organization ? <WorkspaceName org={organization} /> : "Workspaces"}</span>
+      <Icon name="chevron" className={`size-4 text-slate-500 ${open ? "rotate-180" : ""}`} />
     </button>
-    {open && <section aria-label="Your Workspaces" className={`${panel} left-full top-0 ml-1 max-h-[calc(100dvh-6.5rem)] w-[min(20rem,calc(100vw-5rem))] overflow-y-auto p-2.5 sm:ml-2 sm:top-[calc(100%-0.5rem)] sm:max-h-[calc(100dvh-10rem)]`}>
+    {open && <section aria-label="Your Workspaces" className={`${panel} left-0 top-full mt-2 max-h-[calc(100dvh-5rem)] w-[min(20rem,calc(100vw-7rem))] overflow-y-auto p-2.5`}>
       <h2 className="px-3 pb-2 pt-1 font-semibold">Your Workspaces</h2>
       {organizations.map(org => {
         const selected = org.id === organization?.id;
@@ -161,7 +161,7 @@ function WorkspaceSearch({ organization }) {
     setResponse(null);
   }
 
-  return <div {...container} className="relative min-w-0 flex-1 sm:max-w-md">
+  return <div {...container} className="min-w-0 flex-1 sm:max-w-md lg:relative">
     <label className="flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-2.5 text-slate-500 focus-within:border-indigo-400 focus-within:ring-2 focus-within:ring-indigo-100">
       <Icon name="search" className="size-4" />
       <input ref={input} type="search" aria-label="Search workspace" maxLength={100} value={query}
@@ -173,7 +173,7 @@ function WorkspaceSearch({ organization }) {
         className="min-w-0 flex-1 bg-transparent text-sm text-slate-900 outline-none placeholder:text-slate-500" />
       <kbd className="hidden shrink-0 rounded border border-slate-200 bg-white px-1.5 text-xs lg:block">⌘ K</kbd>
     </label>
-    {open && term.length >= 2 && <div className={`${panel} left-0 top-12 max-h-[55dvh] w-[min(25rem,calc(100vw-7rem))] overflow-auto p-2`}>
+    {open && term.length >= 2 && <div className={`${panel} inset-x-3 top-16 max-h-[55dvh] lg:inset-x-0 lg:top-12 overflow-auto p-2`}>
       <p role="status" className="px-3 py-2 text-xs text-slate-500">
         {!results ? "Searching…" : response.failed ? "Some results are unavailable." : results.length ? "Search results" : "No matches in this workspace."}
       </p>
@@ -184,12 +184,13 @@ function WorkspaceSearch({ organization }) {
   </div>;
 }
 
-export default function WorkspaceHeader({ organization, user, logout }) {
+export default function WorkspaceHeader({ organization, organizations, invitations, onJoined, user, logout }) {
   const { open, setOpen, container } = useDropdown();
   const [help, setHelp] = useState(false);
   const name = user.full_name || user.first_name || user.email;
   const initials = name.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join("").toUpperCase();
   return <header className="sticky top-0 z-30 flex h-[76px] items-center justify-end gap-2 border-b border-slate-200 bg-white px-3 sm:gap-5 sm:px-7">
+    <WorkspaceSwitcher organization={organization} organizations={organizations} invitations={invitations} onJoined={onJoined} />
     {organization && <>
       <WorkspaceSearch organization={organization} />
       <NotificationBell organizationId={organization.id} />
@@ -204,7 +205,7 @@ export default function WorkspaceHeader({ organization, user, logout }) {
         <Icon name="chevron" className="hidden size-4 sm:block" />
       </button>
       {open && <div className={`${panel} right-0 top-12 w-[min(17rem,calc(100vw-7rem))] p-3`}>
-        {help ? <p className="p-1 leading-6">Switch workspaces below the Firmora logo. Press ⌘ K or Ctrl K to search your current workspace.</p> : <>
+        {help ? <p className="p-1 leading-6">Switch workspaces to the left of search. Press ⌘ K or Ctrl K to search your current workspace.</p> : <>
           <p className="break-words px-3 pt-1 font-semibold">{name}</p>
           <p className="mb-2 break-all border-b border-slate-100 px-3 pb-3 text-xs text-slate-500">{user.email}</p>
           {organization && <Link className={action} to={`/notification-preferences?organization=${organization.id}`} onClick={() => setOpen(false)}>Notification preferences</Link>}
