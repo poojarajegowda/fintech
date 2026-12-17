@@ -184,7 +184,7 @@ function WorkspaceSearch({ organization }) {
   </div>;
 }
 
-export default function WorkspaceHeader({ organization, organizations, invitations, onJoined, user, logout }) {
+export default function WorkspaceHeader({ organization, organizations, invitations, onJoined, user, logout, unreadCount, setUnreadCount }) {
   const { open, setOpen, container } = useDropdown();
   const settings = useRef(null);
   const showSettings = organization && !organization.is_personal && can(organization, "settings");
@@ -195,7 +195,7 @@ export default function WorkspaceHeader({ organization, organizations, invitatio
     <WorkspaceSwitcher organization={organization} organizations={organizations} invitations={invitations} onJoined={onJoined} />
     {organization && <>
       <WorkspaceSearch organization={organization} />
-      <NotificationBell organizationId={organization.id} />
+      <NotificationBell organizationId={organization.id} count={unreadCount} setCount={setUnreadCount} />
     </>}
     <div {...container} className="relative flex shrink-0 items-center gap-4">
       <button aria-label="Help" aria-expanded={open && help} className="hidden text-slate-700 hover:text-indigo-700 sm:block"

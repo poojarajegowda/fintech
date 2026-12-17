@@ -15,9 +15,9 @@ const alert=s=>s&&<p role="alert" className="my-3 rounded-xl bg-rose-50 p-3 text
 const config=(org,params)=>({...notificationConfig(org),params:{organization:org,...params}});
 
 export function NotificationsPage() {
-  const {organizationId:org}=useOutletContext(),navigate=useNavigate();
-  const [rows,setRows]=useState([]),[module,setModule]=useState(""),[unread,setUnread]=useState(false),[offset,setOffset]=useState(0),[more,setMore]=useState(false),[count,setCount]=useState(0),[error,setError]=useState(""),[revision,setRevision]=useState(0);
-  useEffect(()=>{let active=true;api.get("/notifications",config(org,{module,unread:String(unread),offset,limit:25})).then(r=>{if(active){setRows(r.data.data);setCount(r.data.unread_count);setMore(r.data.pagination.hasMore);setError("");}}).catch(e=>{if(active)setError(errorMessage(e));});return()=>{active=false;};},[org,module,unread,offset,revision]);
+  const {organizationId:org,unreadCount:count,setUnreadCount:setCount}=useOutletContext(),navigate=useNavigate();
+  const [rows,setRows]=useState([]),[module,setModule]=useState(""),[unread,setUnread]=useState(false),[offset,setOffset]=useState(0),[more,setMore]=useState(false),[error,setError]=useState(""),[revision,setRevision]=useState(0);
+  useEffect(()=>{let active=true;api.get("/notifications",config(org,{module,unread:String(unread),offset,limit:25})).then(r=>{if(active){setRows(r.data.data);setCount(r.data.unread_count);setMore(r.data.pagination.hasMore);setError("");}}).catch(e=>{if(active)setError(errorMessage(e));});return()=>{active=false;};},[org,module,unread,offset,revision,setCount]);
   useEffect(()=>{const refresh=()=>setRevision(v=>v+1);window.addEventListener("firmora:notifications",refresh);return()=>window.removeEventListener("firmora:notifications",refresh);},[]);
   const markAll=async()=>{try{await api.patch("/notifications/read-all",{},notificationConfig(org));setRevision(v=>v+1);}catch(e){setError(errorMessage(e));}};
   const open=async n=>{try{if(!n.is_read)await api.patch("/notifications/"+n.id+"/read",{},notificationConfig(org));navigate(notificationTarget(n,org));}catch(e){setError(errorMessage(e));}};

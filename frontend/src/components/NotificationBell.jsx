@@ -13,10 +13,10 @@ export function NotificationItem({item,onOpen}) {
   </button>;
 }
 
-export default function NotificationBell({organizationId:org}) {
-  const [count,setCount]=useState(0),[open,setOpen]=useState(false),[items,setItems]=useState([]),[toast,setToast]=useState(null),[error,setError]=useState("");
+export default function NotificationBell({organizationId:org, count, setCount}) {
+  const [open,setOpen]=useState(false),[items,setItems]=useState([]),[toast,setToast]=useState(null),[error,setError]=useState("");
   const root=useRef(null),last=useRef(null),navigate=useNavigate();
-  const load=async()=>{const [a,b]=await Promise.all([api.get("/notifications",notificationConfig(org)),api.get("/notifications/unread-count",notificationConfig(org))]);setItems(a.data.data);setCount(b.data.count);return a.data.data;};
+  const load=async()=>{const {data}=await api.get("/notifications",notificationConfig(org));setItems(data.data);setCount(data.unread_count);};
   useEffect(()=>{
     if(!org)return;
     let active=true;
@@ -37,7 +37,7 @@ export default function NotificationBell({organizationId:org}) {
     });
     const onFocus=()=>void refresh();window.addEventListener("focus",onFocus);
     return()=>{active=false;socket.disconnect();window.removeEventListener("focus",onFocus);};
-  },[org]);
+  },[org,setCount]);
   useEffect(()=>{if(!toast)return;const timer=setTimeout(()=>setToast(null),6000);return()=>clearTimeout(timer);},[toast]);
   useEffect(()=>{if(!open)return;const close=e=>{if(!root.current?.contains(e.target))setOpen(false);};const key=e=>{if(e.key==="Escape")setOpen(false);};document.addEventListener("pointerdown",close);document.addEventListener("keydown",key);return()=>{document.removeEventListener("pointerdown",close);document.removeEventListener("keydown",key);};},[open]);
   const toggle=()=>{setOpen(!open);if(!open){setError("");void load().catch(()=>setError("Could not load notifications."));}};
