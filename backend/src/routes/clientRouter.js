@@ -1,3 +1,4 @@
+import { assignedClient, requireManager } from "../middleware/workspaceAccess.js";
 import express from "express";
 import {
   archiveClient,
@@ -16,11 +17,11 @@ const clientRouter = express.Router();
 
 clientRouter.use(authMiddleware, requireClientOrganization);
 clientRouter.get("/", listClients);
-clientRouter.post("/", createClient);
+clientRouter.post("/", requireManager, createClient);
 clientRouter.get("/:id/invoices", requireFinance, clientInvoices);
-clientRouter.get("/:id", getClient);
-clientRouter.put("/:id", updateClient);
-clientRouter.patch("/:id/archive", archiveClient);
-clientRouter.patch("/:id/restore", restoreClient);
+clientRouter.get("/:id", assignedClient, getClient);
+clientRouter.put("/:id", requireManager, updateClient);
+clientRouter.patch("/:id/archive", requireManager, archiveClient);
+clientRouter.patch("/:id/restore", requireManager, restoreClient);
 
 export default clientRouter;

@@ -62,7 +62,7 @@ const hearingSelect = `
   JOIN \`user\` u ON u.id = h.assigned_to`;
 
 const getHearing = async (organizationId, hearingId, connection = pool) => {
-  const [rows] = await connection.query(`${hearingSelect} WHERE h.organization_id = ? AND h.id = ? LIMIT 1`, [organizationId, hearingId]);
+  const [rows] = await connection.query(`${hearingSelect} WHERE h.organization_id = ? AND h.id = ? LIMIT 1 ${connection === pool ? "" : "FOR UPDATE"}`, [organizationId, hearingId]);
   return rows[0] || null;
 };
 
@@ -77,11 +77,13 @@ const getCase = async (connection, organizationId, caseId, userId, lock = false)
   return rows[0] || null;
 };
 
-const canManageCase = (organization, item) => allCaseRole(organization.role) ||
-  Boolean(item.is_assigned_member) || String(item.created_by_user_id) === String(organization.userId) ||
-  String(item.assigned_to_user_id) === String(organization.userId);
-const canManageHearing = (organization, caseItem, hearing) => canManageCase(organization, caseItem) ||
-  String(hearing.assigned_to) === String(organization.userId);
+const canManageCase = (organization, item) => allCaseRole(organization.role) || Boolean(item.is_assigned_member);
+const canManageHearing = (organization, hearing) => allCaseRole(organization.role) ||
+  Number(hearing.assigned_to) === Number(organization.userId);
+
+const hearingScope = ({ role, userId }) => role === "member"
+  ? { sql: " AND h.assigned_to = ?", values: [userId] }
+  : { sql: "", values: [] };
 
 const verifyAssignee = async (connection, organizationId, userId) => {
   const [members] = await connection.query(
@@ -152,8 +154,9 @@ export const listHearings = async (req, res) => {
   const from = req.query.from ? localDayRange(String(req.query.from), timezone)[0] : null;
   const to = req.query.to ? sqlUtc(new Date(new Date(localDayRange(String(req.query.to), timezone)[1].replace(" ", "T") + "Z").getTime() - 1000)) : null;
   const limit = Math.min(Math.max(Number(req.query.limit) || 200, 1), 500);
-  const conditions = ["h.organization_id = ?"];
-  const params = [organizationId];
+  const scope = hearingScope(req.clientOrganization);
+  const conditions = ["h.organization_id = ?" + scope.sql];
+  const params = [organizationId, ...scope.values];
   const today = localDateParts(new Date(), timezone);
   const todayString = `${today.year}-${today.month}-${today.day}`;
   const [todayStart, tomorrowStart] = localDayRange(todayString, timezone);
@@ -185,8 +188,8 @@ export const listHearings = async (req, res) => {
         SUM(h.status = 'SCHEDULED' AND h.hearing_datetime >= UTC_TIMESTAMP() AND h.hearing_datetime < DATE_ADD(UTC_TIMESTAMP(), INTERVAL 7 DAY)) AS upcoming_count,
         SUM(h.status = 'COMPLETED') AS completed_count,
         SUM(h.status = 'SCHEDULED' AND h.hearing_datetime < UTC_TIMESTAMP()) AS overdue_count
-       FROM hearings h WHERE h.organization_id = ?`,
-      [todayStart, tomorrowStart, organizationId],
+       FROM hearings h WHERE h.organization_id = ?${scope.sql}`,
+      [todayStart, tomorrowStart, organizationId, ...scope.values],
     );
     return res.status(200).json({ data: rows, timezone, summary: Object.fromEntries(Object.entries(summary).map(([key, value]) => [key, Number(value || 0)])) });
   } catch (error) { return respond(error, res, "List hearings"); }
@@ -198,8 +201,9 @@ export const listCalendarHearings = async (req, res) => {
   try {
     const timezone = await getTimezone(req.clientOrganization.id);
     const from = localDayRange(fromDate, timezone)[0]; const to = sqlUtc(new Date(new Date(localDayRange(toDate, timezone)[1].replace(" ", "T") + "Z").getTime() - 1000));
-    const conditions = ["h.organization_id = ?", "h.hearing_datetime >= ?", "h.hearing_datetime <= ?"];
-    const params = [req.clientOrganization.id, from, to];
+    const scope = hearingScope(req.clientOrganization);
+    const conditions = ["h.organization_id = ?" + scope.sql, "h.hearing_datetime >= ?", "h.hearing_datetime <= ?"];
+    const params = [req.clientOrganization.id, ...scope.values, from, to];
     const caseId = req.query.case_id ? idValue(req.query.case_id) : null;
     const assignedTo = req.query.assigned_to ? idValue(req.query.assigned_to) : null;
     if (req.query.case_id && !caseId) return res.status(400).json({ message: "Case filter is invalid." });
@@ -235,7 +239,7 @@ export const createHearing = async (req, res) => {
     connection = await pool.getConnection(); await connection.beginTransaction(); started = true;
     const item = await getCase(connection, organization.id, caseId, organization.userId, true);
     if (!item) { await connection.rollback(); started = false; return res.status(404).json({ message: "Case not found." }); }
-    if (!canManageCase(organization, item)) { await connection.rollback(); started = false; return res.status(403).json({ message: "You do not have permission to schedule a hearing for this case." }); }
+    if (!canManageCase(organization, item) || (organization.role === "member" && parsed.values.assigned_to !== Number(organization.userId))) { await connection.rollback(); started = false; return res.status(403).json({ message: "You do not have permission to schedule a hearing for this case." }); }
     if (["CLOSED", "ARCHIVED"].includes(item.status)) { await connection.rollback(); started = false; return res.status(409).json({ message: "Restore or reopen the case before scheduling a hearing." }); }
     if (!(await verifyAssignee(connection, organization.id, parsed.values.assigned_to))) { await connection.rollback(); started = false; return res.status(400).json({ message: "The assigned employee must be an active member of this organization." }); }
     const v = parsed.values;
@@ -259,7 +263,8 @@ export const listCaseHearings = async (req, res) => {
   try {
     const item = await getCase(pool, req.clientOrganization.id, caseId, req.clientOrganization.userId);
     if (!item) return res.status(404).json({ message: "Case not found." });
-    const [rows] = await pool.query(`${hearingSelect} WHERE h.organization_id = ? AND h.case_id = ? ORDER BY h.hearing_datetime DESC`, [req.clientOrganization.id, caseId]);
+    const scope = hearingScope(req.clientOrganization);
+    const [rows] = await pool.query(`${hearingSelect} WHERE h.organization_id = ? AND h.case_id = ?${scope.sql} ORDER BY h.hearing_datetime DESC`, [req.clientOrganization.id, caseId, ...scope.values]);
     return res.status(200).json({ data: rows, timezone: await getTimezone(req.clientOrganization.id) });
   } catch (error) { return respond(error, res, "List case hearings"); }
 };
@@ -269,8 +274,7 @@ export const getHearingDetails = async (req, res) => {
   try {
     const item = await getHearing(req.clientOrganization.id, hearingId);
     if (!item) return res.status(404).json({ message: "Hearing not found." });
-    const caseItem = await getCase(pool, req.clientOrganization.id, item.case_id, req.clientOrganization.userId);
-    return res.status(200).json({ data: { ...item, can_manage: canManageHearing(req.clientOrganization, caseItem, item) }, timezone: await getTimezone(req.clientOrganization.id) });
+    return res.status(200).json({ data: { ...item, can_manage: canManageHearing(req.clientOrganization, item) }, timezone: await getTimezone(req.clientOrganization.id) });
   } catch (error) { return respond(error, res, "Get hearing"); }
 };
 
@@ -283,10 +287,10 @@ export const updateHearing = async (req, res) => {
     connection = await pool.getConnection(); await connection.beginTransaction(); started = true;
     const old = await getHearing(org.id, hearingId, connection);
     if (!old) { await connection.rollback(); started = false; return res.status(404).json({ message: "Hearing not found." }); }
-    const caseItem = await getCase(connection, org.id, old.case_id, org.userId, true);
-    if (!canManageHearing(org, caseItem, old)) { await connection.rollback(); started = false; return res.status(403).json({ message: "You do not have permission to update this hearing." }); }
+    if (!canManageHearing(org, old)) { await connection.rollback(); started = false; return res.status(403).json({ message: "You do not have permission to update this hearing." }); }
     if (["COMPLETED", "CANCELLED"].includes(old.status)) { await connection.rollback(); started = false; return res.status(409).json({ message: "Completed or cancelled hearings cannot be edited." }); }
     const v = parsed.values;
+    if (!allCaseRole(org.role) && v.assigned_to !== Number(org.userId)) { await connection.rollback(); return res.sendStatus(403); }
     if (!(await verifyAssignee(connection, org.id, v.assigned_to))) { await connection.rollback(); started = false; return res.status(400).json({ message: "The assigned employee must be an active member of this organization." }); }
     await connection.query(
       `UPDATE hearings SET title = ?, authority = ?, hearing_mode = ?, location = ?, meeting_link = ?,
@@ -312,8 +316,7 @@ export const rescheduleHearing = async (req, res) => {
     connection = await pool.getConnection(); await connection.beginTransaction(); started = true;
     const old = await getHearing(org.id, hearingId, connection);
     if (!old) { await connection.rollback(); started = false; return res.status(404).json({ message: "Hearing not found." }); }
-    const caseItem = await getCase(connection, org.id, old.case_id, org.userId, true);
-    if (!canManageHearing(org, caseItem, old)) { await connection.rollback(); started = false; return res.status(403).json({ message: "You do not have permission to reschedule this hearing." }); }
+    if (!canManageHearing(org, old)) { await connection.rollback(); started = false; return res.status(403).json({ message: "You do not have permission to reschedule this hearing." }); }
     if (old.status !== "SCHEDULED") { await connection.rollback(); started = false; return res.status(409).json({ message: "Only scheduled hearings can be rescheduled." }); }
     await connection.query("UPDATE hearings SET hearing_datetime = ? WHERE organization_id = ? AND id = ?", [newDate, org.id, hearingId]);
     await connection.query("UPDATE hearing_reminders SET status = 'CANCELLED' WHERE organization_id = ? AND hearing_id = ? AND status IN ('PENDING','FAILED')", [org.id, hearingId]);
@@ -333,8 +336,7 @@ const transitionHearing = async (req, res, action, status) => {
     connection = await pool.getConnection(); await connection.beginTransaction(); started = true;
     const old = await getHearing(org.id, hearingId, connection);
     if (!old) { await connection.rollback(); started = false; return res.status(404).json({ message: "Hearing not found." }); }
-    const caseItem = await getCase(connection, org.id, old.case_id, org.userId, true);
-    if (!canManageHearing(org, caseItem, old)) { await connection.rollback(); started = false; return res.status(403).json({ message: "You do not have permission to update this hearing." }); }
+    if (!canManageHearing(org, old)) { await connection.rollback(); started = false; return res.status(403).json({ message: "You do not have permission to update this hearing." }); }
     if (old.status !== "SCHEDULED" && old.status !== "ADJOURNED") { await connection.rollback(); started = false; return res.status(409).json({ message: "This hearing can no longer be changed." }); }
     let update = { status };
     let nextHearingId = null;
@@ -403,7 +405,8 @@ export const processDueHearingReminders = async () => {
       `SELECT r.id, r.organization_id, r.hearing_id, r.user_id, r.attempt_count, COALESCE(os.timezone, 'Asia/Kolkata') AS timezone,
               u.email, u.first_name, h.title, h.hearing_datetime, h.instructions, c.case_number, c.case_title
        FROM hearing_reminders r JOIN \`user\` u ON u.id = r.user_id
-       JOIN hearings h ON h.organization_id = r.organization_id AND h.id = r.hearing_id
+       JOIN hearings h ON h.organization_id = r.organization_id AND h.id = r.hearing_id AND h.assigned_to = r.user_id
+       JOIN organization_member m ON m.organization_id = r.organization_id AND m.user_id = r.user_id AND m.status = 'active'
        JOIN cases c ON c.organization_id = h.organization_id AND c.id = h.case_id
        LEFT JOIN organization_settings os ON os.organization_id = r.organization_id
        WHERE (r.status = 'PENDING' OR (r.status = 'PROCESSING' AND r.updated_at < DATE_SUB(UTC_TIMESTAMP(), INTERVAL 5 MINUTE)))

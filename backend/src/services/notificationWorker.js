@@ -1,7 +1,8 @@
+import { permissionsFor } from "../middleware/workspaceAccess.js";
 import cron from "node-cron";
 import pool from "../config/db.js";
 import mailer from "../config/email.js";
-import { unread, visibility } from "./notificationAccess.js";
+import { unread, visibility, eventPermission } from "./notificationAccess.js";
 import { enqueueNotification, notificationTypes } from "./notificationEvents.js";
 
 const parse = value => typeof value==="string"?JSON.parse(value):value;
@@ -63,13 +64,10 @@ async function processEvent(row,io) {
     await db.beginTransaction();
     const p=parse(row.payload),d=await describe(db,row.organization_id,row.event_type,p);
     if(d)for(const user of d.recipients) {
-      const [[member]]=await db.query("SELECT m.user_id,m.role, u.email FROM organization_member m JOIN `user` u ON u.id=m.user_id WHERE m.organization_id=? AND m.user_id=? AND m.status='active' LIMIT 1",[row.organization_id,user]);
+      const [[member]]=await db.query("SELECT m.user_id,m.role,m.permissions, u.email FROM organization_member m JOIN `user` u ON u.id=m.user_id WHERE m.organization_id=? AND m.user_id=? AND m.status='active' LIMIT 1",[row.organization_id,user]);
       if(!member)continue;
-      // Financial events are restricted to billing staff, even if roles changed after enqueueing.
-      if(["INVOICE_OVERDUE","PAYMENT_RECORDED"].includes(row.event_type)){
-        const [[finance]]=await db.query("SELECT 1 ok FROM organization_member WHERE organization_id=? AND user_id=? AND status='active' AND role IN ('owner','admin')",[row.organization_id,user]);
-        if(!finance)continue;
-      }
+      const permission = eventPermission[row.event_type];
+      if (permission && !permissionsFor(member).includes(permission)) continue;
       const [[pref]]=await db.query("SELECT in_app_enabled,email_enabled FROM notification_preferences WHERE organization_id=? AND user_id=? AND notification_type=?",[row.organization_id,user,row.event_type]);
       const inApp=pref?Boolean(pref.in_app_enabled):true,email=pref?Boolean(pref.email_enabled):notificationTypes[row.event_type].email;
       if(!inApp&&!email)continue;
@@ -85,9 +83,9 @@ async function processEvent(row,io) {
   }catch(e){await db.rollback();throw e;}finally{db.release();}
   // The inbox is authoritative if a process or socket disconnects after commit.
   for(const {user,role} of delivered) {
-    const [[member]]=await pool.query("SELECT role FROM organization_member WHERE organization_id=? AND user_id=? AND status='active'",[row.organization_id,user]);
+    const [[member]]=await pool.query("SELECT role,permissions FROM organization_member WHERE organization_id=? AND user_id=? AND status='active'",[row.organization_id,user]);
     if(!member)continue;
-    const count=await unread({id:row.organization_id,userId:user,role:member.role||role});
+    const count=await unread({id:row.organization_id,userId:user,role:member.role||role,permissions:member.permissions});
     io.to(room(row.organization_id,user)).emit("notification:new",{organizationId:row.organization_id});
     io.to(room(row.organization_id,user)).emit("notification:unread-count",{organizationId:row.organization_id,count});
   }
@@ -95,9 +93,9 @@ async function processEvent(row,io) {
 
 async function deliverEmail(row) {
   const p=parse(row.payload);
-  const [[n]]=await pool.query("SELECT n.title,n.message,n.recipient_id,u.email,n.notification_type,m.role FROM notifications n JOIN `user` u ON u.id=n.recipient_id JOIN organization_member m ON m.organization_id=n.organization_id AND m.user_id=n.recipient_id AND m.status='active' WHERE n.organization_id=? AND n.id=?",[row.organization_id,p.notificationId]);
+  const [[n]]=await pool.query("SELECT n.title,n.message,n.recipient_id,u.email,n.notification_type,m.role,m.permissions FROM notifications n JOIN `user` u ON u.id=n.recipient_id JOIN organization_member m ON m.organization_id=n.organization_id AND m.user_id=n.recipient_id AND m.status='active' WHERE n.organization_id=? AND n.id=?",[row.organization_id,p.notificationId]);
   if(!n||!n.email)return;
-  const access=visibility({id:row.organization_id,userId:n.recipient_id,role:n.role});
+  const access=visibility({id:row.organization_id,userId:n.recipient_id,role:n.role,permissions:n.permissions});
   const [[allowed]]=await pool.query("SELECT n.id FROM notifications n WHERE n.id=? AND n.organization_id=? AND "+access.sql,[p.notificationId,row.organization_id,...access.args]);
   if(!allowed)return;
   if(["INVOICE_OVERDUE","PAYMENT_RECORDED"].includes(n.notification_type)&&!["owner","admin"].includes(n.role))return;

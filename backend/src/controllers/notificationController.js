@@ -5,7 +5,7 @@ import { notificationRoom } from "../services/notificationWorker.js";
 const id=v=>/^[1-9][0-9]*$/.test(String(v||""))&&Number.isSafeInteger(Number(v))?Number(v):null;
 const privileged=o=>["owner","admin"].includes(o.role);
 const failure=(res,e)=>{console.error("Notification request:",e.message);return res.status(500).json({message:"Unable to complete the notification request."});};
-import { inbox, unread } from "../services/notificationAccess.js";
+import { eventPermission, inbox, unread } from "../services/notificationAccess.js";
 export const listNotifications=async(req,res)=>{
   try{
     const o=req.clientOrganization,w=inbox(o),args=[...w.args];let sql=w.sql;
@@ -33,12 +33,12 @@ export const markAllRead=async(req,res)=>{
 };
 export const getPreferences=async(req,res)=>{
   try{const o=req.clientOrganization;const [rows]=await pool.query("SELECT notification_type,in_app_enabled,email_enabled FROM notification_preferences WHERE organization_id=? AND user_id=?",[o.id,o.userId]);
-    return res.json({data:Object.entries(notificationTypes).map(([type,def])=>{const r=rows.find(x=>x.notification_type===type);return {type,label:def.label,module:def.module,in_app_enabled:r?Boolean(r.in_app_enabled):true,email_enabled:r?Boolean(r.email_enabled):def.email};})});
+    return res.json({data:Object.entries(notificationTypes).filter(([key]) => !eventPermission[key] || o.permissions.includes(eventPermission[key])).map(([type,def])=>{const r=rows.find(x=>x.notification_type===type);return {type,label:def.label,module:def.module,in_app_enabled:r?Boolean(r.in_app_enabled):true,email_enabled:r?Boolean(r.email_enabled):def.email};})});
   }catch(e){return failure(res,e);}
 };
 export const updatePreferences=async(req,res)=>{
   const rows=req.body?.preferences;
-  if(!Array.isArray(rows)||!rows.length||rows.length>Object.keys(notificationTypes).length||new Set(rows.map(r=>r.type)).size!==rows.length||rows.some(r=>!notificationTypes[r.type]||typeof r.in_app_enabled!=="boolean"||typeof r.email_enabled!=="boolean"))
+  if(!Array.isArray(rows)||!rows.length||rows.length>Object.keys(notificationTypes).length||new Set(rows.map(r=>r.type)).size!==rows.length||rows.some(r=>!notificationTypes[r.type] || (eventPermission[r.type] && !req.clientOrganization.permissions.includes(eventPermission[r.type]))||typeof r.in_app_enabled!=="boolean"||typeof r.email_enabled!=="boolean"))
     return res.status(400).json({message:"Provide valid notification preferences."});
   let db;try{const o=req.clientOrganization;db=await pool.getConnection();await db.beginTransaction();
     for(const r of rows)await db.query("INSERT INTO notification_preferences(organization_id,user_id,notification_type,in_app_enabled,email_enabled) VALUES(?,?,?,?,?) ON DUPLICATE KEY UPDATE in_app_enabled=VALUES(in_app_enabled),email_enabled=VALUES(email_enabled)",[o.id,o.userId,r.type,r.in_app_enabled?1:0,r.email_enabled?1:0]);
@@ -77,7 +77,17 @@ export const listActivity=async(req,res,caseId=null)=>{
       if(!c||!privileged(o)&&String(c.created_by_user_id)!==String(o.userId)&&String(c.assigned_to_user_id)!==String(o.userId)&&!c.assigned)return res.status(404).json({message:"Case not found."});
     }
     const where=["a.organization_id=?"],args=[o.id];
-    if(caseId){where.push("a.case_id=?");args.push(caseId);if(!privileged(o))where.push("a.module NOT IN ('INVOICES','QUOTATIONS','PAYMENTS')");}
+    if(caseId){where.push("a.case_id=?");args.push(caseId);}
+    for (const key of ["invoices", "payments", "quotations"]) {
+      if (!o.permissions.includes(key)) { where.push("a.module <> ?"); args.push(key.toUpperCase()); }
+    }
+    if (!privileged(o)) {
+      where.push(`(a.module='CASES' OR (a.module='TASKS' AND EXISTS
+        (SELECT 1 FROM tasks t WHERE t.organization_id=a.organization_id AND t.id=a.entity_id AND t.assigned_to=?))
+        OR (a.module='HEARINGS' AND EXISTS
+        (SELECT 1 FROM hearings h WHERE h.organization_id=a.organization_id AND h.id=a.entity_id AND h.assigned_to=?)))`);
+      args.push(o.userId, o.userId);
+    }
     if(req.query.employee){if(!id(req.query.employee))return res.status(400).json({message:"Invalid employee."});where.push("a.actor_id=?");args.push(id(req.query.employee));}
     if(req.query.case_id&&!caseId){if(!id(req.query.case_id))return res.status(400).json({message:"Invalid case."});where.push("a.case_id=?");args.push(id(req.query.case_id));}
     for(const [key,column] of [["module","a.module"],["action","a.action"]])if(req.query[key]){where.push(column+"=?");args.push(String(req.query[key]).slice(0,50));}

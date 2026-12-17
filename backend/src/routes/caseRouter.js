@@ -1,3 +1,4 @@
+import { assignedCase, requireManager, requireAny } from "../middleware/workspaceAccess.js";
 import express from "express";
 import {
   archiveCase,
@@ -33,18 +34,19 @@ const caseRouter = express.Router();
 caseRouter.use(authMiddleware, requireClientOrganization);
 caseRouter.get("/my-assigned", listMyAssignedCases);
 caseRouter.get("/", listCases);
-caseRouter.post("/", createCase);
+caseRouter.post("/", requireManager, createCase);
+caseRouter.use("/:id", assignedCase);
 caseRouter.get("/:id/assignments", getCaseAssignments);
-caseRouter.post("/:id/assignments", addCaseAssignments);
+caseRouter.post("/:id/assignments", requireManager, addCaseAssignments);
 caseRouter.get("/:id/assignment-history", getCaseAssignmentHistory);
-caseRouter.put("/:id/assignments/:assignmentId", updateCaseAssignment);
-caseRouter.delete("/:id/assignments/:assignmentId", deleteCaseAssignment);
+caseRouter.put("/:id/assignments/:assignmentId", requireManager, updateCaseAssignment);
+caseRouter.delete("/:id/assignments/:assignmentId", requireManager, deleteCaseAssignment);
 caseRouter.get("/:id/hearings", listCaseHearings);
 caseRouter.post("/:id/hearings", createHearing);
 caseRouter.get("/:id/tasks", listCaseTasks);
 caseRouter.get("/:id/activity", caseActivity);
 caseRouter.get("/:id/invoices", requireFinance, caseInvoices);
-caseRouter.get("/:id/quotations", listCaseQuotations);
+caseRouter.get("/:id/quotations", requireAny("quotations"), listCaseQuotations);
 caseRouter.get("/:id", getCase);
 caseRouter.patch("/:id/stage", updateCaseStage);
 caseRouter.get("/:id/stage-history", getCaseStageHistory);

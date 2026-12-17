@@ -1,3 +1,4 @@
+import { assignedHearing } from "../middleware/workspaceAccess.js";
 import express from "express";
 import {
   adjournHearing,
@@ -17,6 +18,7 @@ const hearingRouter = express.Router();
 hearingRouter.use(authMiddleware, requireClientOrganization);
 hearingRouter.get("/calendar", listCalendarHearings);
 hearingRouter.get("/", listHearings);
+hearingRouter.use("/:id", assignedHearing);
 hearingRouter.get("/:id/history", getHearingHistory);
 hearingRouter.patch("/:id/reschedule", rescheduleHearing);
 hearingRouter.patch("/:id/complete", completeHearing);

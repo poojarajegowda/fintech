@@ -60,6 +60,7 @@ const ClientList = () => {
     setOffset(0);
   };
 
+  const member = organization.role === "member";
   const createUrl = workspaceUrl(organizationId, "/new");
 
   return (
@@ -67,20 +68,20 @@ const ClientList = () => {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.16em] text-indigo-600">Relationship management</p>
-          <h1 className="mt-2 text-3xl font-semibold tracking-tight text-slate-950">Clients</h1>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">A central record for your clients and the work your firm does for them.</p>
+          <h1 className="mt-2 text-3xl font-semibold tracking-tight text-slate-950">{member ? "My Clients" : "Clients"}</h1>
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">{member ? "Clients linked to your assigned cases." : "A central record for your clients and the work your firm does for them."}</p>
         </div>
-        <Link to={createUrl} className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-indigo-600/20 transition hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600">
+        {!member && <Link to={createUrl} className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-indigo-600/20 transition hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600">
           <Icon><path d="M12 5v14m-7-7h14" /></Icon> Add client
-        </Link>
+        </Link>}
       </div>
 
       <div className="mt-7 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
           <label className="relative min-w-0 flex-1">
-            <span className="sr-only">Search clients by name, email, PAN, or phone number</span>
+            <span className="sr-only">Search clients</span>
             <Icon className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 4 4" /></Icon>
-            <input type="search" value={search} onChange={(event) => updateSearch(event.target.value)} placeholder="Search name, email, PAN or phone" className={`${inputClass} pl-10`} />
+            <input type="search" value={search} onChange={(event) => updateSearch(event.target.value)} placeholder={member ? "Search name, email or phone" : "Search name, email, PAN or phone"} className={`${inputClass} pl-10`} />
           </label>
           <label className="flex items-center gap-3 text-sm text-slate-500">
             <span>Type</span>
@@ -111,9 +112,9 @@ const ClientList = () => {
           ) : result.clients.length === 0 ? (
             <div className="flex min-h-64 flex-col items-center justify-center px-5 text-center">
               <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600"><Icon><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M19 8v6m3-3h-6" /></Icon></span>
-              <h2 className="mt-4 text-base font-semibold text-slate-900">{search || type ? "No clients match these filters" : status === "ARCHIVED" ? "No archived clients" : "Add your first client"}</h2>
-              <p className="mt-1 max-w-md text-sm leading-6 text-slate-500">{search || type ? "Try changing the search term or filters." : status === "ARCHIVED" ? "Archived clients stay available here with their history intact." : `Create a client record for ${organization?.name || "your organization"} to keep their contact and tax details together.`}</p>
-              {!search && !type && status === "ACTIVE" && <Link to={createUrl} className="mt-4 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700">Add client</Link>}
+              <h2 className="mt-4 text-base font-semibold text-slate-900">{search || type ? "No clients match these filters" : status === "ARCHIVED" ? "No archived clients" : member ? "No assigned clients" : "Add your first client"}</h2>
+              <p className="mt-1 max-w-md text-sm leading-6 text-slate-500">{search || type ? "Try changing the search term or filters." : status === "ARCHIVED" ? "Archived clients stay available here with their history intact." : member ? "Clients appear here when you join a case." : `Create a client record for ${organization?.name || "your organization"} to keep their contact and tax details together.`}</p>
+              {!member && !search && !type && status === "ACTIVE" && <Link to={createUrl} className="mt-4 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700">Add client</Link>}
             </div>
           ) : (
             <table className="w-full min-w-[860px] text-left text-sm">

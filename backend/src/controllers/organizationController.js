@@ -1,3 +1,4 @@
+import { delegable, permissionsFor } from "../middleware/workspaceAccess.js";
 import pool from "../config/db.js";
 import transporter from "../config/email.js";
 import { generateVerificationToken, hashVerificationToken } from "../utils/token.js";
@@ -117,14 +118,14 @@ export const createOrganization = async (req, res) => {
 export const listOrganizations = async (req, res) => {
   try {
     const [organizations] = await pool.query(
-      `SELECT o.id, o.name, o.created_at, o.is_personal, om.role
+      `SELECT o.id, o.name, o.created_at, o.is_personal, om.role, om.permissions
        FROM organization o
        JOIN organization_member om ON om.organization_id = o.id
        WHERE om.user_id = ? AND om.status = 'active'
        ORDER BY o.name ASC`,
       [req.loggedInUser.id],
     );
-    return res.status(200).json({ data: organizations });
+    return res.status(200).json({ data: organizations.map(org => ({ ...org, permissions: permissionsFor(org) })) });
   } catch (error) {
     console.error("List organizations failed:", error.message);
     return res.status(500).json({ message: "Unable to load organizations right now." });
@@ -144,15 +145,20 @@ export const listOrganizationMembers = async (req, res) => {
               COALESCE(u.first_name, om.invite_first_name) AS first_name,
               COALESCE(u.last_name, om.invite_last_name) AS last_name,
               COALESCE(u.email, om.invite_email) AS email,
-              om.role, om.status, om.created_at AS joined_at,
+              om.role, IF(? = 'owner', om.permissions, NULL) AS grants_json, om.status, om.created_at AS joined_at,
               om.invitation_expires_at
        FROM organization_member om
        LEFT JOIN user u ON u.id = om.user_id
        WHERE om.organization_id = ?
          AND (om.status = 'active' OR (om.status = 'pending' AND ? IN ('owner', 'admin')))
+         AND (? <> 'member' OR om.user_id = ? OR EXISTS (
+           SELECT 1 FROM case_assignments mine JOIN case_assignments peer
+             ON peer.organization_id=mine.organization_id AND peer.case_id=mine.case_id
+           WHERE mine.organization_id=om.organization_id AND mine.user_id=? AND peer.user_id=om.user_id
+             AND mine.is_active=1 AND peer.is_active=1))
        ORDER BY FIELD(om.status, 'active', 'pending'),
                 FIELD(om.role, 'owner', 'admin', 'member'), u.first_name, u.last_name`,
-      [organizationId, membership.role],
+      [membership.role, organizationId, membership.role, membership.role, req.loggedInUser.id, req.loggedInUser.id],
     );
     const membersWithInvitationState = members.map((member) => ({
       ...member,
@@ -213,13 +219,16 @@ export const createOrganizationInvitation = async (req, res) => {
     if (!organizations.length) return res.status(404).json({ message: "Organization not found." });
 
     const [existingRows] = await pool.query(
-      `SELECT id, status, invitation_expires_at
+      `SELECT id, role, status, invitation_expires_at
        FROM organization_member
        WHERE organization_id = ? AND invite_email = ?
        LIMIT 1`,
       [organizationId, email],
     );
     const existing = existingRows[0];
+    if (existing?.role === "admin" && existing.status === "pending" && requesterMembership.role !== "owner") {
+      return res.status(403).json({ message: "Only owners can change an admin invitation." });
+    }
     if (existing?.status === "active") {
       return res.status(409).json({ message: "This person is already a member of the organization." });
     }
@@ -232,7 +241,7 @@ export const createOrganizationInvitation = async (req, res) => {
       await pool.query(
         `UPDATE organization_member
          SET invite_first_name = ?, invite_last_name = ?,
-             role = ?, status = 'pending', added_by_user_id = ?,
+             role = ?, permissions = NULL, status = 'pending', added_by_user_id = ?,
              invitation_token_hash = ?, invitation_expires_at = ?, accepted_at = NULL,
              user_id = NULL
          WHERE id = ?`,
@@ -272,7 +281,7 @@ export const createOrganizationInvitation = async (req, res) => {
     } catch (emailError) {
       await pool.query(
         `UPDATE organization_member
-         SET status = 'revoked', invitation_token_hash = NULL, invitation_expires_at = NULL
+         SET status = 'revoked', permissions = NULL, invitation_token_hash = NULL, invitation_expires_at = NULL
          WHERE id = ? AND invitation_token_hash = ?`,
         [invitationId, tokenHash],
       );
@@ -307,13 +316,9 @@ export const updateOrganizationMemberRole = async (req, res) => {
   let transactionStarted = false;
   try {
     const requesterMembership = await getMembership(organizationId, req.loggedInUser.id);
-    if (!requesterMembership || !["owner", "admin"].includes(requesterMembership.role)) {
-      return res.status(403).json({ message: "Only organization owners and admins can update member roles." });
+    if (requesterMembership?.role !== "owner") {
+      return res.status(403).json({ message: "Only owners can change roles." });
     }
-    if (role === "admin" && requesterMembership.role !== "owner") {
-      return res.status(403).json({ message: "Only the organization owner can assign the admin role." });
-    }
-
     connection = await pool.getConnection();
     await connection.beginTransaction();
     transactionStarted = true;
@@ -329,14 +334,12 @@ export const updateOrganizationMemberRole = async (req, res) => {
       transactionStarted = false;
       return res.status(404).json({ message: "Active non-owner member not found." });
     }
-    if (requesterMembership.role === "admin" && target.role !== "member") {
+    if (target.role === role) {
       await connection.rollback();
-      transactionStarted = false;
-      return res.status(403).json({ message: "Admins can only update member roles." });
+      return res.status(409).json({ message: "This role is already assigned." });
     }
-
     await connection.query(
-      "UPDATE organization_member SET role = ? WHERE id = ? AND organization_id = ?",
+      "UPDATE organization_member SET role = ?, permissions = NULL WHERE id = ? AND organization_id = ?",
       [role, membershipId, organizationId],
     );
     await connection.commit();
@@ -402,7 +405,7 @@ export const removeOrganizationMember = async (req, res) => {
 
       await connection.query(
         `UPDATE organization_member
-         SET status = 'revoked', invitation_token_hash = NULL, invitation_expires_at = NULL
+         SET status = 'revoked', permissions = NULL, invitation_token_hash = NULL, invitation_expires_at = NULL
          WHERE id = ?`,
         [membershipId],
       );
@@ -544,4 +547,57 @@ export const acceptOrganizationInvitation = async (req, res) => {
   } finally {
     connection.release();
   }
+};
+
+export const updatePermissions = async (req, res) => {
+  const organizationId = parseId(req.params.organizationId);
+  const membershipId = parseId(req.params.membershipId);
+  const { permissions } = req.body || {};
+  if (!organizationId || !membershipId || !Array.isArray(permissions) ||
+      permissions.some(key => !delegable.includes(key))) {
+    return res.status(400).json({ message: "Invalid permission selection." });
+  }
+  const actor = req.loggedInUser.id;
+  const db = await pool.getConnection();
+  try {
+    await db.beginTransaction();
+    const [[target]] = await db.query(
+      `SELECT target.permissions FROM organization_member target
+       JOIN organization_member actor ON actor.organization_id=target.organization_id
+       WHERE actor.user_id=? AND actor.role='owner' AND actor.status='active'
+         AND target.organization_id=? AND target.id=? AND target.role='admin'
+         AND target.status='active' FOR UPDATE`, [actor, organizationId, membershipId],
+    );
+    if (!target) {
+      await db.rollback();
+      return res.status(403).json({ message: "Only owners can delegate access to active admins." });
+    }
+    const grants = JSON.stringify([...new Set(permissions)]);
+    await db.query("UPDATE organization_member SET permissions=? WHERE id=?", [grants, membershipId]);
+    await db.query(
+      `INSERT INTO organization_permission_history
+       (organization_id, membership_id, changed_by, old_permissions, new_permissions) VALUES (?,?,?,?,?)`,
+      [organizationId, membershipId, actor, JSON.stringify(target.permissions || []), grants],
+    );
+    await db.commit();
+    return res.sendStatus(204);
+  } catch (error) {
+    await db.rollback();
+    console.error("Update permissions failed:", error.message);
+    return res.status(500).json({ message: "Could not update permissions." });
+  } finally {
+    db.release();
+  }
+};
+
+export const leaveOrganization = async (req, res) => {
+  const id = parseId(req.params.organizationId);
+  if (!id) return res.sendStatus(400);
+  const [result] = await pool.query(
+    `UPDATE organization_member SET status='revoked', permissions=NULL
+     WHERE organization_id=? AND user_id=? AND role IN ('admin','member') AND status='active'`,
+    [id, req.loggedInUser.id],
+  );
+  if (!result.affectedRows) return res.status(403).json({ message: "Owners must transfer ownership before leaving." });
+  return res.sendStatus(204);
 };

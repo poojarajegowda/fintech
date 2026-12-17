@@ -32,7 +32,10 @@ export default function HearingForm() {
     ]).then(([caseResponse, memberResponse, hearingResponse]) => {
       if (!active) return;
       setCases(caseResponse.data.data || []);
-      setMembers((memberResponse.data.data || []).filter((member) => member.status === "active"));
+      const self = organization.role === "member";
+      const currentUserId = memberResponse.data.currentUserId;
+      setMembers((memberResponse.data.data || []).filter(member => member.status === "active" && (!self || member.id === currentUserId)));
+      if (self) setForm(current => ({ ...current, assigned_to: String(currentUserId) }));
       const organizationTimezone = hearingResponse.data.timezone || "Asia/Kolkata";
       setTimezone(organizationTimezone);
       setForm((current) => ({ ...current, date: dateKeyInTimezone(new Date(), organizationTimezone) }));
@@ -40,7 +43,7 @@ export default function HearingForm() {
       if (initialCase) setForm((current) => ({ ...current, authority: initialCase.authority || "" }));
     }).catch((requestError) => { if (active) setError(requestError.response?.data?.message || "Could not load cases and employees."); });
     return () => { active = false; };
-  }, [organizationId, caseIdFromQuery]);
+  }, [organizationId, caseIdFromQuery, organization.role]);
 
   const setField = (field, value) => setForm((current) => ({ ...current, [field]: value }));
   const submit = async (event) => {

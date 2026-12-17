@@ -1,7 +1,6 @@
-import FirmoraLogo from "../components/FirmoraLogo.jsx";
 import NotificationBell from "../components/NotificationBell.jsx";
-import { useEffect, useState } from "react";
-import { Link, NavLink, useLocation, useNavigate, useOutletContext, useSearchParams } from "react-router-dom";
+import { useState } from "react";
+import { Link, useLocation, useNavigate, useOutletContext, useSearchParams } from "react-router-dom";
 import axiosInstance from "../api/axiosInstance.js";
 import FeedbackToast from "../components/FeedbackToast.jsx";
 import { PendingInvitations } from "./WorkspaceSetup.jsx";
@@ -48,46 +47,16 @@ const Benefit = ({ icon, title, description }) => (
 );
 
 const OrganizationManagement = () => {
-  const [organizations, setOrganizations] = useState([]);
-  const { invitations, onJoined } = useOutletContext();
+  const { invitations, onJoined, organizations, setOrganizations, user, organization: selectedOrganization } = useOutletContext();
   const [organizationName, setOrganizationName] = useState("");
   const [dashboardSearch, setDashboardSearch] = useState("");
   const [dashboardTab, setDashboardTab] = useState("overview");
-  const [user, setUser] = useState(null);
-  const [isLoading, setIsLoading] = useState(true);
   const [isCreating, setIsCreating] = useState(false);
-  const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [error, setError] = useState("");
   const location = useLocation();
   const [notice, setNotice] = useState(location.state?.notice || "");
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const requestedOrganizationId = searchParams.get("organization") || "";
-
-  useEffect(() => {
-    let active = true;
-
-    axiosInstance.get("/auth/me")
-      .then((userResponse) => axiosInstance.get("/organizations").then((organizationResponse) => ({ userResponse, organizationResponse })))
-      .then(({ organizationResponse, userResponse }) => {
-        if (!active) return;
-        setOrganizations(organizationResponse.data.data || []);
-        setUser(userResponse.data.data);
-      })
-      .catch((requestError) => {
-        if (!active) return;
-        if (requestError.response?.status === 401) {
-          navigate("/login", { replace: true });
-          return;
-        }
-        setError(requestError.response?.data?.message || "Could not load your workspace.");
-      })
-      .finally(() => {
-        if (active) setIsLoading(false);
-      });
-
-    return () => { active = false; };
-  }, [navigate, invitations]);
 
   const handleCreateOrganization = async (event) => {
     event.preventDefault();
@@ -108,19 +77,6 @@ const OrganizationManagement = () => {
     }
   };
 
-  const handleLogout = async () => {
-    setIsLoggingOut(true);
-    try {
-      await axiosInstance.post("/auth/logout");
-      navigate("/login", { replace: true });
-    } catch (requestError) {
-      setError(requestError.response?.data?.message || "Could not sign out. Please try again.");
-    } finally {
-      setIsLoggingOut(false);
-    }
-  };
-
-  const selectedOrganization = organizations.find((organization) => String(organization.id) === requestedOrganizationId) || organizations[0];
   const dashboardUrl = selectedOrganization ? `/organizations?organization=${selectedOrganization.id}` : "/organizations";
   const creating = !organizations.length || searchParams.get("create") === "1";
   const personal = Boolean(selectedOrganization?.is_personal);
@@ -132,52 +88,14 @@ const OrganizationManagement = () => {
   };
 
   return (
-    <div className="flex min-h-screen bg-[#f4f5ff] text-slate-900">
-      <aside className="sticky top-0 flex h-screen w-[76px] shrink-0 flex-col bg-[#111936] px-2 py-5 text-white sm:w-60 sm:px-4 lg:w-64 lg:px-5">
-        <Link to={dashboardUrl} onClick={() => setDashboardTab("overview")} className="mb-10 flex items-center justify-center gap-3 rounded-xl px-1 py-1.5 sm:justify-start sm:px-2" aria-label="Firmora home">
-          <FirmoraLogo dark />
-        </Link>
-
-        <nav aria-label="Main navigation" className="space-y-2">
-          <NavLink to={dashboardUrl} aria-label="Dashboard" onClick={() => setDashboardTab("overview")} className="flex items-center justify-center gap-3 rounded-xl bg-indigo-500 px-3 py-3 text-sm font-semibold text-white sm:justify-start">
-            <Icon><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-6v-7H9v7H5a1 1 0 0 1-1-1V10Z" /></Icon>
-            <span className="hidden sm:inline">Dashboard</span>
-          </NavLink>
-          <NavLink to={selectedOrganization ? `/clients?organization=${selectedOrganization.id}` : "/clients"} className={({ isActive }) => `flex items-center justify-center gap-3 rounded-xl px-3 py-3 text-sm font-medium transition sm:justify-start ${isActive ? "bg-indigo-500 text-white shadow-lg shadow-indigo-950/20" : "text-slate-300 hover:bg-white/10 hover:text-white"}`}>
-            <Icon><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M20 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" /></Icon>
-            <span className="hidden sm:inline">Clients</span>
-          </NavLink>
-          <button type="button" disabled title="Profile settings are coming soon" className="flex w-full cursor-not-allowed items-center justify-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-slate-500 sm:justify-start">
-            <Icon><circle cx="12" cy="8" r="4" /><path d="M5 21a7 7 0 0 1 14 0" /></Icon>
-            <span className="hidden sm:inline">Profile</span>
-          </button>
-          <button type="button" disabled title="Workspace settings are coming soon" className="flex w-full cursor-not-allowed items-center justify-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-slate-500 sm:justify-start">
-            <Icon><circle cx="12" cy="12" r="3" /><path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.6a8 8 0 0 1-1.7 1l-.3 1.8h-2.8l-.3-1.8a8 8 0 0 1-1.7-1l-1.7.6-1.4-2.4 1.4-1.1a7 7 0 0 1 0-2l-1.4-1.1 1.4-2.4 1.7.6a8 8 0 0 1 1.7-1l.3-1.8h2.8l.3 1.8a8 8 0 0 1 1.7 1l1.7-.6 1.4 2.4-1.4 1.1a7 7 0 0 1 0 2Z" /></Icon>
-            <span className="hidden sm:inline">Settings</span>
-          </button>
-          <button type="button" onClick={handleLogout} disabled={isLoggingOut} className="flex w-full items-center justify-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-slate-300 transition hover:bg-white/10 hover:text-white disabled:opacity-60 sm:justify-start">
-            <Icon><path d="M10 17l5-5-5-5M15 12H3" /><path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6" /></Icon>
-            <span className="hidden sm:inline">{isLoggingOut ? "Signing out…" : "Log out"}</span>
-          </button>
-        </nav>
-
-        {team && <div className="mt-auto hidden rounded-2xl border border-white/10 bg-white/0.06 p-4 sm:block">
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-400/20 text-indigo-200">
-            <Icon><path d="M12 3v3m0 12v3m9-9h-3M6 12H3m15.4 6.4-2.1-2.1M7.7 7.7 5.6 5.6m12.8 0-2.1 2.1M7.7 16.3l-2.1 2.1" /><circle cx="12" cy="12" r="4" /></Icon>
-          </span>
-          <p className="mt-4 text-sm font-semibold">Grow together</p>
-          <p className="mt-1 text-xs leading-5 text-slate-400">Bring your firm’s work into one shared workspace.</p>
-        </div>}
-      </aside>
-
-      <main className="relative min-h-screen min-w-0 flex-1 overflow-y-auto">
+    <div className="relative min-h-full overflow-clip bg-[#f4f5ff]">
         <div aria-hidden="true" className="pointer-events-none absolute -right-20 top-24 h-64 w-64 rounded-full bg-white/80 blur-2xl" />
         <div aria-hidden="true" className="pointer-events-none absolute -bottom-28 left-1/4 h-72 w-72 rounded-full bg-[#e6e9ff] blur-2xl" />
 
         <header className="relative flex h-[76px] items-center justify-between gap-4 border-b border-indigo-100/70 px-5 sm:px-8 lg:px-10">
           <div>
             <p className="text-xs font-medium text-slate-400">Firmora</p>
-            <p className="mt-1 text-sm font-semibold text-slate-700">{!isLoading && creating ? "Organization setup" : "Dashboard"}</p>
+            <p className="mt-1 text-sm font-semibold text-slate-700">{creating ? "Organization setup" : "Dashboard"}</p>
           </div>
           {team && dashboardTab === "members" && <label className="relative hidden min-w-0 max-w-sm flex-1 md:block"><span className="sr-only">Search organization members</span><Icon className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 4 4" /></Icon><input type="search" value={dashboardSearch} onChange={(event) => setDashboardSearch(event.target.value)} placeholder="Search..." className="w-full rounded-lg border border-slate-200 bg-white py-2 pl-9 pr-3 text-sm outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10" /></label>}
           <div className="flex items-center gap-3">
@@ -197,10 +115,8 @@ const OrganizationManagement = () => {
           {error && <FeedbackToast message={error} type="error" onDismiss={() => setError("")} />}
           {notice && <FeedbackToast message={notice} type="success" onDismiss={() => setNotice("")} />}
 
-          {!isLoading && <PendingInvitations invitations={invitations} onJoined={onJoined} />}
-          {isLoading ? (
-            <section className="w-full max-w-xl rounded-2xl border border-white bg-white/90 p-8 text-center text-sm text-slate-500 shadow-xl shadow-indigo-900/5">Loading your workspace…</section>
-          ) : creating ? (
+          <PendingInvitations invitations={invitations} onJoined={onJoined} />
+          {creating ? (
             <section className="w-full max-w-xl rounded-2xl border border-white bg-white/95 px-6 py-7 shadow-xl shadow-indigo-900/5 sm:px-10 sm:py-8">
               <CreateOrganizationIllustration />
               <div className="mx-auto mt-2 max-w-sm text-center">
@@ -259,7 +175,6 @@ const OrganizationManagement = () => {
             />
           ) : null}
         </div>
-      </main>
     </div>
   );
 };

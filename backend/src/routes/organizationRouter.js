@@ -9,6 +9,8 @@ import {
   listOrganizations,
   removeOrganizationMember,
   updateOrganizationMemberRole,
+  updatePermissions,
+  leaveOrganization,
 } from "../controllers/organizationController.js";
 import { authMiddleware } from "../middleware/authMiddleware.js";
 
@@ -24,6 +26,8 @@ organizationRouter.post("/pending/:invitationId/accept", acceptOrganizationInvit
 organizationRouter.get("/", listOrganizations);
 organizationRouter.post("/", createOrganization);
 organizationRouter.post("/:organizationId/invitations", createOrganizationInvitation);
+organizationRouter.put("/:organizationId/members/:membershipId/permissions", updatePermissions);
+organizationRouter.post("/:organizationId/leave", leaveOrganization);
 organizationRouter.patch("/:organizationId/members/:membershipId/role", updateOrganizationMemberRole);
 organizationRouter.delete("/:organizationId/members/:membershipId", removeOrganizationMember);
 organizationRouter.get("/:organizationId/members", listOrganizationMembers);

@@ -5,9 +5,7 @@ import { createInitialCaseAssignments, setPrimaryAssignment, syncSupportingAssig
 
 const canManageAllCases = (role) => role === "owner" || role === "admin";
 const canManageCase = (organization, item) => canManageAllCases(organization.role) ||
-  Boolean(item.is_assigned_member) ||
-  String(item.created_by_user_id) === String(organization.userId) ||
-  String(item.assigned_to_user_id) === String(organization.userId);
+  Boolean(item.is_assigned_member);
 const parseId = (value) => {
   const id = Number(value);
   return Number.isSafeInteger(id) && id > 0 ? id : null;
@@ -68,7 +66,7 @@ const listFields = `
   (SELECT COUNT(*) FROM case_assignments ca WHERE ca.organization_id = c.organization_id AND ca.case_id = c.id AND ca.is_active = 1) AS team_count,
   (SELECT DATE_FORMAT(MIN(h.hearing_datetime), '%Y-%m-%dT%H:%i:%s.000Z')
    FROM hearings h WHERE h.organization_id = c.organization_id AND h.case_id = c.id
-     AND h.status = 'SCHEDULED' AND h.hearing_datetime >= UTC_TIMESTAMP()) AS next_hearing_date`;
+     AND (? OR h.assigned_to = ?) AND h.status = 'SCHEDULED' AND h.hearing_datetime >= UTC_TIMESTAMP()) AS next_hearing_date`;
 
 const caseJoins = `
   FROM cases c
@@ -96,6 +94,11 @@ export const listCases = async (req, res) => {
 
   const conditions = ["c.organization_id = ?"];
   const parameters = [organizationId];
+  if (req.clientOrganization.role === "member") {
+    conditions.push(`EXISTS (SELECT 1 FROM case_assignments a WHERE a.organization_id=c.organization_id
+      AND a.case_id=c.id AND a.is_active=1 AND a.user_id=?)`);
+    parameters.push(req.clientOrganization.userId);
+  }
   if (clientId) {
     conditions.push("c.client_id = ?");
     parameters.push(clientId);
@@ -140,7 +143,7 @@ export const listCases = async (req, res) => {
        WHERE ${where}
        ORDER BY FIELD(c.status, 'ACTIVE', 'ON_HOLD', 'CLOSED', 'ARCHIVED'), c.updated_at DESC, c.id DESC
        LIMIT ? OFFSET ?`,
-      [req.clientOrganization.userId, ...parameters, limit, offset],
+      [canManageAllCases(req.clientOrganization.role), req.clientOrganization.userId, req.clientOrganization.userId, ...parameters, limit, offset],
     );
     const total = Number(countRows[0]?.total || 0);
     return res.status(200).json({
@@ -255,7 +258,7 @@ export const getCase = async (req, res) => {
        JOIN \`user\` creator ON creator.id = c.created_by_user_id
        WHERE c.organization_id = ? AND c.id = ?
        LIMIT 1`,
-      [req.clientOrganization.userId, req.clientOrganization.id, caseId],
+      [canManageAllCases(req.clientOrganization.role), req.clientOrganization.userId, req.clientOrganization.userId, req.clientOrganization.id, caseId],
     );
     const item = rows[0];
     if (!item) return res.status(404).json({ message: "Case not found." });
@@ -276,7 +279,6 @@ export const getCase = async (req, res) => {
         created_by: [item.creator_first_name, item.creator_last_name].filter(Boolean).join(" ") || "Team member",
         can_manage: canManageCase(req.clientOrganization, item),
         client: { id: item.client_id, name: item.client_name, email: item.client_email, phone: item.client_phone },
-        next_hearing_date: null,
         hearing_history: [],
         tasks: [],
         documents: [],
@@ -318,7 +320,9 @@ export const updateCase = async (req, res) => {
       transactionStarted = false;
       return res.status(404).json({ message: "Case not found." });
     }
-    if (!canManageCase(organization, existing)) {
+    if (!canManageCase(organization, existing) || (organization.role === "member" &&
+        (Number(existing.assigned_to_user_id) !== Number(updates.assigned_to_user_id) ||
+         updates.supporting_user_ids !== undefined))) {
       await connection.rollback();
       transactionStarted = false;
       return res.status(403).json({ message: "You can only update cases you created or are assigned to." });

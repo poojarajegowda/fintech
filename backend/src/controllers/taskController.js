@@ -17,12 +17,14 @@ const select = "SELECT t.id,t.organization_id,t.case_id,t.hearing_id,t.title,t.d
   "JOIN \`user\` a ON a.id=t.assigned_to LEFT JOIN hearings h ON h.organization_id=t.organization_id AND h.id=t.hearing_id";
 const fail=(e,res,op)=>{console.error(op+" failed:",e.message);return res.status(500).json({message:"Unable to complete this task request right now."});};
 const readTask=async(org,tid,db=pool)=>{const [r]=await db.query(select+" WHERE t.organization_id=? AND t.id=? LIMIT 1",[org,tid]);return r[0]||null;};
-const access=async(db,org,tid)=>{
- const [rows]=await db.query("SELECT t.assigned_to,t.created_by,c.created_by_user_id,c.assigned_to_user_id,EXISTS(SELECT 1 FROM case_assignments ca WHERE ca.organization_id=t.organization_id AND ca.case_id=t.case_id AND ca.user_id=? AND ca.is_active=1) case_assigned FROM tasks t JOIN cases c ON c.organization_id=t.organization_id AND c.id=t.case_id WHERE t.organization_id=? AND t.id=? LIMIT 1",[org.userId,org.id,tid]);
- const a=rows[0];if(a)a.case_assigned=Boolean(a.case_assigned)||String(a.created_by_user_id)===String(org.userId)||String(a.assigned_to_user_id)===String(org.userId);return a||null;
+const access = async (db, org, tid) => {
+  const [[task]] = await db.query(
+    "SELECT assigned_to FROM tasks WHERE organization_id=? AND id=?" + (db === pool ? "" : " FOR UPDATE"),
+    [org.id, tid],
+  );
+  return task;
 };
-const visible=(o,t)=>admin(o.role)||String(t.assigned_to)===String(o.userId)||String(t.created_by)===String(o.userId)||t.case_assigned;
-const manage=(o,t)=>admin(o.role)||String(t.created_by)===String(o.userId)||t.case_assigned;
+const visible = (org, task) => admin(org.role) || Number(task.assigned_to) === Number(org.userId);
 const addHistory=async(db,o,t,action,oldV,newV,u)=>{
  await db.query("INSERT INTO task_history(organization_id,task_id,action,old_values,new_values,changed_by) VALUES(?,?,?,?,?,?)",[o,t,action,oldV?JSON.stringify(oldV):null,newV?JSON.stringify(newV):null,u]);
  if(action==="CREATED" || action==="REASSIGNED") await enqueueNotification(db,{orgId:o,type:"TASK_ASSIGNED",entityId:t,actorId:u,recipientId:newV?.assigned_to||null});
@@ -40,13 +42,13 @@ const parse=(b)=>{
 const relations=async(db,o,t)=>{
  const [c]=await db.query("SELECT status FROM cases WHERE organization_id=? AND id=? LIMIT 1",[o.id,t.case_id]);if(!c.length)return"Select a case in this organization.";
  if(!await member(db,o.id,t.assigned_to))return"The assignee must be an active organization member.";
- if(t.hearing_id){const [h]=await db.query("SELECT id FROM hearings WHERE organization_id=? AND case_id=? AND id=? LIMIT 1",[o.id,t.case_id,t.hearing_id]);if(!h.length)return"Select a hearing associated with the selected case.";}
+ if(t.hearing_id){const [h]=await db.query("SELECT id FROM hearings WHERE organization_id=? AND case_id=? AND id=? AND (? OR assigned_to=?) LIMIT 1",[o.id,t.case_id,t.hearing_id,admin(o.role),o.userId]);if(!h.length)return"Select a hearing associated with the selected case.";}
  return null;
 };
 const list=async(req,res,{mine=false,caseId=null}={})=>{
  const o=req.clientOrganization,search=text(req.query.search,120),status=text(req.query.status,30).toUpperCase(),priority=text(req.query.priority,20).toUpperCase(),assigned=req.query.assigned_to?id(req.query.assigned_to):null;
  const where=["t.organization_id=?"],p=[o.id];
- if(mine||!admin(o.role)){where.push("(t.assigned_to=? OR t.created_by=? OR EXISTS(SELECT 1 FROM case_assignments ca WHERE ca.organization_id=t.organization_id AND ca.case_id=t.case_id AND ca.user_id=? AND ca.is_active=1))");p.push(o.userId,o.userId,o.userId);}
+ mine = mine || !admin(o.role);
  if(mine){where.push("t.assigned_to=?");p.push(o.userId);}if(caseId){where.push("t.case_id=?");p.push(caseId);}
  if(req.query.case_id&&!id(req.query.case_id))return res.status(400).json({message:"Case filter is invalid."});if(!caseId&&req.query.case_id){where.push("t.case_id=?");p.push(id(req.query.case_id));}
  if(assigned){where.push("t.assigned_to=?");p.push(assigned);}if(req.query.assigned_to&&!assigned)return res.status(400).json({message:"Employee filter is invalid."});
@@ -56,7 +58,7 @@ const list=async(req,res,{mine=false,caseId=null}={})=>{
  if(search){const q="%"+search.replace(/[\\%_]/g,"\\$&")+"%";where.push("(t.title LIKE ? OR c.case_number LIKE ? OR c.case_title LIKE ? OR cl.client_name LIKE ? OR CONCAT(a.first_name,' ',a.last_name) LIKE ?)");p.push(q,q,q,q,q);}
  try{const [rows]=await pool.query(select+" WHERE "+where.join(" AND ")+" ORDER BY (t.status IN ('COMPLETED','CANCELLED')),t.due_at ASC LIMIT 500",p);
  const [s]=await pool.query("SELECT SUM(status='PENDING') pending_count,SUM(status='IN_PROGRESS') in_progress_count,SUM(status='UNDER_REVIEW') review_count,SUM(status='COMPLETED') completed_count,SUM(status NOT IN ('COMPLETED','CANCELLED') AND due_at<UTC_TIMESTAMP()) overdue_count,SUM(status NOT IN ('COMPLETED','CANCELLED') AND DATE(due_at)=UTC_DATE()) today_count FROM tasks WHERE organization_id=?"+(mine?" AND assigned_to=?":""),mine?[o.id,o.userId]:[o.id]);
- return res.json({data:rows.map(t=>({...t,can_manage:admin(o.role)||String(t.created_by)===String(o.userId),can_update_status:true})),summary:Object.fromEntries(Object.entries(s[0]||{}).map(([k,v])=>[k,Number(v||0)]))});
+ return res.json({data:rows.map(t=>({...t,can_manage:admin(o.role),can_update_status:true})),summary:Object.fromEntries(Object.entries(s[0]||{}).map(([k,v])=>[k,Number(v||0)]))});
  }catch(e){return fail(e,res,"List tasks");}
 };
 export const listTasks=(req,res)=>list(req,res);
@@ -67,8 +69,8 @@ export const createTask=async(req,res)=>{
  const parsed=parse(req.body);if(parsed.error)return res.status(400).json({message:parsed.error});const o=req.clientOrganization,t=parsed.v;
  if(!statuses.includes(t.status))return res.status(400).json({message:"Select a valid task status."});
  let db,started=false;try{db=await pool.getConnection();await db.beginTransaction();started=true;const issue=await relations(db,o,t);if(issue){await db.rollback();started=false;return res.status(400).json({message:issue});}
- const [cases]=await db.query("SELECT status,created_by_user_id,assigned_to_user_id,EXISTS(SELECT 1 FROM case_assignments ca WHERE ca.organization_id=cases.organization_id AND ca.case_id=cases.id AND ca.user_id=? AND ca.is_active=1) is_assigned FROM cases WHERE organization_id=? AND id=?",[o.userId,o.id,t.case_id]);
- const caseItem=cases[0];if(!admin(o.role)&&String(caseItem.created_by_user_id)!==String(o.userId)&&String(caseItem.assigned_to_user_id)!==String(o.userId)&&!caseItem.is_assigned){await db.rollback();started=false;return res.status(403).json({message:"You must be assigned to this case to create its tasks."});}
+ const [cases]=await db.query("SELECT status,EXISTS(SELECT 1 FROM case_assignments ca WHERE ca.organization_id=cases.organization_id AND ca.case_id=cases.id AND ca.user_id=? AND ca.is_active=1) is_assigned FROM cases WHERE organization_id=? AND id=?",[o.userId,o.id,t.case_id]);
+ const caseItem=cases[0];if(!admin(o.role)&&(!caseItem.is_assigned || t.assigned_to !== Number(o.userId))){await db.rollback();started=false;return res.status(403).json({message:"You must be assigned to this case to create its tasks."});}
  if(["CLOSED","ARCHIVED"].includes(caseItem.status)){await db.rollback();started=false;return res.status(409).json({message:"Reopen the case before creating a task."});}
  const [r]=await db.query("INSERT INTO tasks(organization_id,case_id,hearing_id,title,description,assigned_to,priority,status,start_date,due_at,reminder_minutes,created_by) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",[o.id,t.case_id,t.hearing_id,t.title,t.description,t.assigned_to,t.priority,t.status,t.start_date,t.due_at,t.reminder_minutes,o.userId]);
  if(t.status==="COMPLETED")await db.query("UPDATE tasks SET completed_at=UTC_TIMESTAMP() WHERE id=?",[r.insertId]);await reminder(db,{org:o.id,task:r.insertId,user:t.assigned_to,due:t.due_at,minutes:t.reminder_minutes});await addHistory(db,o.id,r.insertId,"CREATED",null,t,o.userId);await db.commit();started=false;
@@ -79,7 +81,7 @@ export const createTask=async(req,res)=>{
 export const updateTask=async(req,res)=>{
  const tid=id(req.params.id),parsed=parse(req.body);if(!tid)return res.status(400).json({message:"Task id is invalid."});if(parsed.error)return res.status(400).json({message:parsed.error});
  const o=req.clientOrganization,t=parsed.v;if(!statuses.includes(t.status))return res.status(400).json({message:"Select a valid task status."});let db,started=false;
- try{db=await pool.getConnection();await db.beginTransaction();started=true;const a=await access(db,o,tid);if(!a){await db.rollback();started=false;return res.status(404).json({message:"Task not found."});}if(!manage(o,a)){await db.rollback();started=false;return res.status(403).json({message:"You do not have permission to edit this task."});}
+ try{db=await pool.getConnection();await db.beginTransaction();started=true;const a=await access(db,o,tid);if(!a){await db.rollback();started=false;return res.status(404).json({message:"Task not found."});}if(!admin(o.role)){await db.rollback();started=false;return res.status(403).json({message:"You do not have permission to edit this task."});}
  const issue=await relations(db,o,t);if(issue){await db.rollback();started=false;return res.status(400).json({message:issue});}const old=await readTask(o.id,tid,db);
  await db.query("UPDATE tasks SET case_id=?,hearing_id=?,title=?,description=?,assigned_to=?,priority=?,status=?,start_date=?,due_at=?,reminder_minutes=?,completed_at=IF(?='COMPLETED',COALESCE(completed_at,UTC_TIMESTAMP()),NULL) WHERE organization_id=? AND id=?",[t.case_id,t.hearing_id,t.title,t.description,t.assigned_to,t.priority,t.status,t.start_date,t.due_at,t.reminder_minutes,t.status,o.id,tid]);
  const oldV={title:old.title,status:old.status,assigned_to:old.assigned_to,due_at:old.due_at,case_id:old.case_id},newV={title:t.title,status:t.status,assigned_to:t.assigned_to,due_at:t.due_at,case_id:t.case_id};
@@ -92,7 +94,7 @@ export const updateTask=async(req,res)=>{
 export const updateTaskStatus=async(req,res)=>{
  const tid=id(req.params.id),status=text(req.body?.status,30).toUpperCase(),o=req.clientOrganization;if(!tid)return res.status(400).json({message:"Task id is invalid."});if(!statuses.includes(status))return res.status(400).json({message:"Select a valid task status."});
  let db,started=false;
- try{db=await pool.getConnection();await db.beginTransaction();started=true;const a=await access(db,o,tid);if(!a){await db.rollback();started=false;return res.status(404).json({message:"Task not found."});}if(!manage(o,a)&&String(a.assigned_to)!==String(o.userId)){await db.rollback();started=false;return res.status(403).json({message:"You cannot update this task."});}
+ try{db=await pool.getConnection();await db.beginTransaction();started=true;const a=await access(db,o,tid);if(!a){await db.rollback();started=false;return res.status(404).json({message:"Task not found."});}if(!visible(o,a)){await db.rollback();started=false;return res.status(403).json({message:"You cannot update this task."});}
  const [[old]]=await db.query("SELECT status FROM tasks WHERE organization_id=? AND id=? FOR UPDATE",[o.id,tid]);await db.query("UPDATE tasks SET status=?,completed_at=IF(?='COMPLETED',UTC_TIMESTAMP(),NULL) WHERE organization_id=? AND id=?",[status,status,o.id,tid]);
  if(["COMPLETED","CANCELLED"].includes(status))await db.query("UPDATE task_reminders SET status='CANCELLED' WHERE organization_id=? AND task_id=? AND status='PENDING'",[o.id,tid]);await addHistory(db,o.id,tid,"STATUS_CHANGED",{status:old.status},{status,remarks:text(req.body?.remarks,1000)||null},o.userId);await db.commit();started=false;return res.json({message:"Task status updated.",data:await readTask(o.id,tid)});
  }catch(e){if(started)await db.rollback();return fail(e,res,"Update task status");}finally{db?.release();}
@@ -108,9 +110,9 @@ const comments="SELECT tc.id,tc.comment,"+iso("tc.created_at")+" created_at,u.id
 const historyQuery="SELECT th.id,th.action,th.old_values,th.new_values,"+iso("th.changed_at")+" changed_at,u.first_name,u.last_name FROM task_history th JOIN \`user\` u ON u.id=th.changed_by WHERE th.organization_id=? AND th.task_id=?";
 export const getTaskDetails=async(req,res)=>{
  const tid=id(req.params.id),o=req.clientOrganization;if(!tid)return res.status(400).json({message:"Task id is invalid."});
- try{const a=await access(pool,o,tid);if(!a)return res.status(404).json({message:"Task not found."});const t=await readTask(o.id,tid);if(!visible(o,{...t,...a}))return res.status(403).json({message:"You do not have access to this task."});
- const [[commentsRows],[historyRows],[members]]=await Promise.all([pool.query(comments+" ORDER BY tc.created_at",[o.id,tid]),pool.query(historyQuery+" ORDER BY th.changed_at DESC,th.id DESC",[o.id,tid]),pool.query("SELECT u.id,u.first_name,u.last_name,u.email FROM organization_member om JOIN \`user\` u ON u.id=om.user_id WHERE om.organization_id=? AND om.status='active' ORDER BY u.first_name,u.last_name",[o.id])]);
- return res.json({data:{...t,can_manage:manage(o,a),can_reassign:admin(o.role),can_update_status:admin(o.role)||String(t.assigned_to)===String(o.userId)||String(t.created_by)===String(o.userId)||Boolean(a.case_assigned),comments:commentsRows,history:historyRows,members}});
+ try{const a=await access(pool,o,tid);if(!a)return res.status(404).json({message:"Task not found."});const t=await readTask(o.id,tid);if(!t || !visible(o,t))return res.status(403).json({message:"You do not have access to this task."});
+ const [[commentsRows],[historyRows],[members]]=await Promise.all([pool.query(comments+" ORDER BY tc.created_at",[o.id,tid]),pool.query(historyQuery+" ORDER BY th.changed_at DESC,th.id DESC",[o.id,tid]),!admin(o.role) ? [[]] : pool.query("SELECT u.id,u.first_name,u.last_name,u.email FROM organization_member om JOIN \`user\` u ON u.id=om.user_id WHERE om.organization_id=? AND om.status='active' ORDER BY u.first_name,u.last_name",[o.id])]);
+ return res.json({data:{...t,can_manage:admin(o.role),can_reassign:admin(o.role),can_update_status:visible(o,t),comments:commentsRows,history:historyRows,members}});
  }catch(e){return fail(e,res,"Get task");}
 };
 export const getTaskComments=async(req,res)=>{
@@ -129,7 +131,7 @@ export const processDueTaskReminders=async()=>{
  await pool.query("UPDATE task_reminders SET status='PENDING' WHERE status='PROCESSING' AND updated_at<DATE_SUB(UTC_TIMESTAMP(),INTERVAL 10 MINUTE)");
  const [due]=await pool.query("SELECT id FROM task_reminders WHERE status IN ('PENDING','FAILED') AND remind_at<=UTC_TIMESTAMP() AND attempt_count<4 ORDER BY remind_at LIMIT 20");
  for(const row of due){const [claim]=await pool.query("UPDATE task_reminders SET status='PROCESSING',attempt_count=attempt_count+1 WHERE id=? AND status IN ('PENDING','FAILED')",[row.id]);if(!claim.affectedRows)continue;
-  try{const [rows]=await pool.query("SELECT tr.id,t.title,t.due_at,t.priority,c.case_number,cl.client_name,u.email,u.first_name FROM task_reminders tr JOIN tasks t ON t.organization_id=tr.organization_id AND t.id=tr.task_id JOIN cases c ON c.organization_id=t.organization_id AND c.id=t.case_id JOIN clients cl ON cl.organization_id=c.organization_id AND cl.id=c.client_id JOIN \`user\` u ON u.id=tr.user_id WHERE tr.id=?",[row.id]);const r=rows[0];if(!r)throw new Error("Task reminder recipient was not found.");
+  try{const [rows]=await pool.query("SELECT tr.id,t.title,t.due_at,t.priority,c.case_number,cl.client_name,u.email,u.first_name FROM task_reminders tr JOIN tasks t ON t.organization_id=tr.organization_id AND t.id=tr.task_id JOIN cases c ON c.organization_id=t.organization_id AND c.id=t.case_id JOIN clients cl ON cl.organization_id=c.organization_id AND cl.id=c.client_id JOIN \`user\` u ON u.id=tr.user_id JOIN organization_member m ON m.organization_id=tr.organization_id AND m.user_id=tr.user_id AND m.status='active' WHERE tr.id=? AND t.assigned_to=tr.user_id",[row.id]);const r=rows[0];if(!r)throw new Error("Task reminder recipient was not found.");
    await transporter.sendMail({from:"Firmora <"+process.env.EMAIL_USER+">",to:r.email,subject:"Task deadline: "+r.title,text:"Hello "+r.first_name+",\n\nReminder: \""+r.title+"\" is due "+r.due_at+" UTC.\nCase: "+r.case_number+" · "+r.client_name+"\nPriority: "+r.priority});
    await pool.query("UPDATE task_reminders SET status='SENT',sent_at=UTC_TIMESTAMP(),last_error=NULL WHERE id=? AND status='PROCESSING'",[row.id]);
   }catch(e){await pool.query("UPDATE task_reminders SET status=IF(attempt_count>=4,'FAILED','PENDING'),last_error=? WHERE id=? AND status='PROCESSING'",[text(e.message,1000),row.id]);}
