@@ -17,7 +17,7 @@ const historyObject = (value) => {
 };
 
 export default function HearingDetails() {
-  const { organizationId, workspaceUrl } = useOutletContext();
+  const { organization, organizationId, workspaceUrl } = useOutletContext();
   const { hearingId } = useParams();
   const location = useLocation();
   const [hearing, setHearing] = useState(null);
@@ -44,9 +44,9 @@ export default function HearingDetails() {
     ]);
     const current = hearingResponse.data.data;
     setHearing(current); setHistory(historyResponse.data.data || []); setTimezone(hearingResponse.data.timezone || "Asia/Kolkata");
-    setMembers((memberResponse.data.data || []).filter((member) => member.status === "active"));
+    setMembers((memberResponse.data.data || []).filter(member => member.status === "active" && (organization.role !== "member" || member.id === memberResponse.data.currentUserId)));
     setForm({ title: current.title || "", hearing_datetime: toOrgDateTimeInput(current.hearing_datetime, hearingResponse.data.timezone), authority: current.authority || "", hearing_mode: current.hearing_mode || "OFFLINE", location: current.location || "", meeting_link: current.meeting_link || "", assigned_to: String(current.assigned_to), reminder_minutes: current.reminder_minutes == null ? "" : String(current.reminder_minutes), instructions: current.instructions || "" });
-  }, [hearingId, organizationId, requestConfig]);
+  }, [hearingId, organizationId, requestConfig, organization.role]);
 
   useEffect(() => { let active = true; Promise.resolve().then(() => load()).catch((requestError) => { if (active) setError(requestError.response?.data?.message || "Could not load this hearing."); }); return () => { active = false; }; }, [load]);
 

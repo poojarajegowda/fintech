@@ -1,3 +1,4 @@
+import { requireAny } from "../middleware/workspaceAccess.js";
 import { enqueueNotification } from "../services/notificationEvents.js";
 import pool from "../config/db.js";
 import transporter from "../config/email.js";
@@ -21,8 +22,7 @@ const scaled = (v, max = 99999999999999n) => {
 };
 const money = n => String(n/100n) + "." + String(n%100n).padStart(2,"0");
 const round = (n,d) => (n+d/2n)/d;
-const allowed = org => ["owner","admin"].includes(org.role);
-export const requireFinance = (req,res,next) => allowed(req.clientOrganization) ? next() : res.status(403).json({message:"Financial access requires an owner or admin role."});
+export const requireFinance = requireAny("invoices", "payments");
 const errorResponse = (res,e) => {
   if (e instanceof RequestError) return res.status(e.status).json({message:e.message});
   console.error("Invoice request failed:",e.message);
@@ -132,6 +132,9 @@ const insertItems = async (db,invoiceId,items) => {
 };
 const saveDraft = async (db,req,invoiceId,quoteId) => {
   const org=req.clientOrganization, body={...req.body};
+  if ((quoteId || body.quotation_version_id || body.engagement_id) && !org.permissions.includes("quotations")) {
+    reject(403, "Quotation access is required for linked invoices.");
+  }
   if(quoteId) {
     const [[q]]=await db.query("SELECT q.*,v.id version_id FROM quotations q JOIN quotation_versions v ON v.id=q.current_version_id WHERE q.organization_id=? AND q.id=? AND q.status='ACCEPTED'",[org.id,quoteId]);
     if(!q) reject(404,"Accepted quotation not found.");

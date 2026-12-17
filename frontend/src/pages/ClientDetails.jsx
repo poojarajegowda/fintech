@@ -1,3 +1,4 @@
+import { showTab } from "../workspaceAccess.js";
 import { useEffect, useState } from "react";
 import { Link, useLocation, useOutletContext, useParams } from "react-router-dom";
 import axiosInstance from "../api/axiosInstance.js";
@@ -117,7 +118,7 @@ const ClientDetails = () => {
         </div>
 
         <div className="mt-7 flex gap-1 overflow-x-auto border-b border-slate-100" role="tablist" aria-label="Client profile sections">
-          {tabs.map((tab) => <button key={tab} type="button" role="tab" aria-selected={activeTab === tab} onClick={() => setActiveTab(tab)} className={`shrink-0 border-b-2 px-3 py-3 text-sm font-semibold transition ${activeTab === tab ? "border-indigo-600 text-indigo-700" : "border-transparent text-slate-500 hover:text-slate-800"}`}>{tab}</button>)}
+          {tabs.filter(name => showTab(organization, name)).map((tab) => <button key={tab} type="button" role="tab" aria-selected={activeTab === tab} onClick={() => setActiveTab(tab)} className={`shrink-0 border-b-2 px-3 py-3 text-sm font-semibold transition ${activeTab === tab ? "border-indigo-600 text-indigo-700" : "border-transparent text-slate-500 hover:text-slate-800"}`}>{tab}</button>)}
         </div>
 
         <div className="pt-6">

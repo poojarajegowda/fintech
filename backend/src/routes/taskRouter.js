@@ -1,3 +1,4 @@
+import { requireManager } from "../middleware/workspaceAccess.js";
 import express from "express";
 import { addTaskComment, createTask, getTaskComments, getTaskDetails, getTaskHistory, listCaseTasks, listMyTasks, listTasks, reassignTask, updateTask, updateTaskStatus } from "../controllers/taskController.js";
 import { authMiddleware } from "../middleware/authMiddleware.js";
@@ -12,7 +13,7 @@ taskRouter.get("/:id/comments", getTaskComments);
 taskRouter.post("/:id/comments", addTaskComment);
 taskRouter.get("/:id/history", getTaskHistory);
 taskRouter.patch("/:id/status", updateTaskStatus);
-taskRouter.patch("/:id/assign", reassignTask);
+taskRouter.patch("/:id/assign", requireManager, reassignTask);
 taskRouter.get("/:id", getTaskDetails);
-taskRouter.put("/:id", updateTask);
+taskRouter.put("/:id", requireManager, updateTask);
 export default taskRouter;

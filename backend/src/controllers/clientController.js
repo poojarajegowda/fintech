@@ -6,9 +6,7 @@ import {
 } from "../utils/clientTaxCrypto.js";
 import { parseClientInput } from "../validations/clientValidation.js";
 
-const canManageAllClients = (role) => role === "owner" || role === "admin";
-const canManageClient = (organization, createdBy) =>
-  canManageAllClients(organization.role) || String(createdBy) === String(organization.userId);
+const canManageClient = organization => ["owner", "admin"].includes(organization.role);
 const nullable = (value) => value ?? null;
 const parseId = (value) => {
   const id = Number(value);
@@ -71,6 +69,13 @@ export const listClients = async (req, res) => {
 
   const conditions = ["c.organization_id = ?"];
   const parameters = [organizationId];
+  const member = req.clientOrganization.role === "member";
+  if (member) {
+    conditions.push(`EXISTS (SELECT 1 FROM cases cs JOIN case_assignments a
+      ON a.organization_id=cs.organization_id AND a.case_id=cs.id
+      WHERE cs.organization_id=c.organization_id AND cs.client_id=c.id AND a.user_id=? AND a.is_active=1)`);
+    parameters.push(req.clientOrganization.userId);
+  }
   if (type) {
     conditions.push("c.client_type = ?");
     parameters.push(type);
@@ -79,7 +84,11 @@ export const listClients = async (req, res) => {
     conditions.push("c.status = ?");
     parameters.push(status);
   }
-  if (search) {
+  if (search && member) {
+    const like = `%${search}%`;
+    conditions.push("(c.client_name LIKE ? OR c.email LIKE ? OR c.phone LIKE ?)");
+    parameters.push(like, like, like);
+  } else if (search) {
     const escapedSearch = search.replace(/[\\%_]/g, "\\$&");
     const like = `%${escapedSearch}%`;
     const normalizedSearch = search.toUpperCase().replace(/\s+/g, "");
@@ -104,7 +113,8 @@ export const listClients = async (req, res) => {
     const [clients] = await pool.query(
       `SELECT c.id, c.client_type, c.client_name, c.email, c.phone,
               CASE WHEN c.pan_last_four IS NULL THEN NULL ELSE CONCAT('XXXXXX', c.pan_last_four) END AS pan_masked,
-              (SELECT COUNT(*) FROM cases cs WHERE cs.organization_id = c.organization_id AND cs.client_id = c.id AND cs.status <> 'ARCHIVED') AS case_count,
+              (SELECT COUNT(*) FROM cases cs WHERE cs.organization_id = c.organization_id AND cs.client_id = c.id AND cs.status <> 'ARCHIVED'
+                ${member ? "AND EXISTS (SELECT 1 FROM case_assignments a WHERE a.organization_id=cs.organization_id AND a.case_id=cs.id AND a.user_id=? AND a.is_active=1)" : ""}) AS case_count,
               c.status, c.created_at, c.updated_at, c.created_by_user_id,
               u.first_name AS created_by_first_name, u.last_name AS created_by_last_name
        FROM clients c
@@ -112,14 +122,15 @@ export const listClients = async (req, res) => {
        WHERE ${where}
        ORDER BY c.updated_at DESC, c.id DESC
        LIMIT ? OFFSET ?`,
-      [...parameters, limit, offset],
+      [...(member ? [req.clientOrganization.userId] : []), ...parameters, limit, offset],
     );
     const total = Number(countRows[0]?.total || 0);
     return res.status(200).json({
       data: clients.map((client) => ({
         ...client,
+        pan_masked: member ? null : client.pan_masked,
         case_count: Number(client.case_count),
-        can_manage: canManageClient(req.clientOrganization, client.created_by_user_id),
+        can_manage: canManageClient(req.clientOrganization),
         created_by: [client.created_by_first_name, client.created_by_last_name].filter(Boolean).join(" ") || "Team member",
       })),
       pagination: { total, limit, offset, hasMore: offset + clients.length < total },
@@ -189,6 +200,11 @@ export const getClient = async (req, res) => {
     const client = rows[0];
     if (!client) return res.status(404).json({ message: "Client not found." });
 
+    if (req.clientOrganization.role === "member") {
+      const { id, client_name, client_type, email, phone, status, created_at, updated_at } = client;
+      return res.json({ data: { id, client_name, client_type, email, phone, status, created_at, updated_at,
+        can_manage: false, can_view_tax: false, activity: [], cases: [], documents: [], invoices: [], quotations: [] } });
+    }
     const [activity] = await pool.query(
       `SELECT a.id, a.action, a.details, a.created_at,
               COALESCE(NULLIF(TRIM(CONCAT_WS(' ', actor.first_name, actor.last_name)), ''), 'Team member') AS actor_name
@@ -198,7 +214,7 @@ export const getClient = async (req, res) => {
        ORDER BY a.created_at DESC, a.id DESC`,
       [req.clientOrganization.id, clientId],
     );
-    const canViewTaxIdentifiers = canManageClient(req.clientOrganization, client.created_by_user_id);
+    const canViewTaxIdentifiers = canManageClient(req.clientOrganization);
     return res.status(200).json({
       data: {
         ...client,
@@ -207,7 +223,7 @@ export const getClient = async (req, res) => {
         pan_masked: client.pan_last_four ? `XXXXXX${client.pan_last_four}` : null,
         gstin_masked: client.gstin_last_four ? `${"X".repeat(11)}${client.gstin_last_four}` : null,
         can_view_tax: canViewTaxIdentifiers,
-        can_manage: canManageClient(req.clientOrganization, client.created_by_user_id),
+        can_manage: canManageClient(req.clientOrganization),
         created_by: [client.created_by_first_name, client.created_by_last_name].filter(Boolean).join(" ") || "Team member",
         case_count: 0,
         cases: [],
@@ -249,7 +265,7 @@ export const updateClient = async (req, res) => {
       transactionStarted = false;
       return res.status(404).json({ message: "Client not found." });
     }
-    if (!canManageClient(organization, existing.created_by_user_id)) {
+    if (!canManageClient(organization)) {
       await connection.rollback();
       transactionStarted = false;
       return res.status(403).json({ message: "You can only update client records you created." });
@@ -309,7 +325,7 @@ const changeClientStatus = async (req, res, newStatus) => {
       transactionStarted = false;
       return res.status(404).json({ message: "Client not found." });
     }
-    if (!canManageClient(organization, client.created_by_user_id)) {
+    if (!canManageClient(organization)) {
       await connection.rollback();
       transactionStarted = false;
       return res.status(403).json({ message: "You can only manage client records you created." });

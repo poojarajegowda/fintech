@@ -6,11 +6,10 @@ import ForgotPassword from './pages/ForgotPassword'
 import ResetPassword from './pages/ResetPassword'
 import OrganizationManagement from './pages/OrganizationManagement'
 import AcceptInvitation from './pages/AcceptInvitation'
-import ClientManagement from './pages/ClientManagement.jsx'
 import ClientList from './pages/ClientList.jsx'
 import ClientForm from './pages/ClientForm.jsx'
 import ClientDetails from './pages/ClientDetails.jsx'
-import CaseManagement from './pages/CaseManagement.jsx'
+import WorkspaceLayout from './pages/WorkspaceLayout.jsx'
 import CaseList from './pages/CaseList.jsx'
 import CaseForm from './pages/CaseForm.jsx'
 import CaseDetails from './pages/CaseDetails.jsx'
@@ -36,54 +35,54 @@ function App() {
         <Route path="/login" element={<Login />} />
         <Route path="/forgot-password" element={<ForgotPassword />} />
         <Route element={<WorkspaceSetup />}>
-        <Route path="/home" element={<Navigate to="/organizations" replace />} />
-        <Route path="/organizations" element={<OrganizationManagement />} />
-        <Route path="/clients" element={<ClientManagement />}>
-          <Route index element={<ClientList />} />
-          <Route path="new" element={<ClientForm />} />
-          <Route path=":clientId" element={<ClientDetails />} />
-          <Route path=":clientId/edit" element={<ClientForm />} />
-        </Route>
-        <Route path="/cases" element={<CaseManagement />}>
-          <Route index element={<CaseList />} />
-          <Route path="new" element={<CaseForm />} />
-          <Route path="my" element={<CaseList mine />} />
-          <Route path="stages" element={<CaseStageSettings />} />
-          <Route path="hearings" element={<HearingsDashboard />} />
-          <Route path="hearings/new" element={<HearingForm />} />
-          <Route path="hearings/:hearingId" element={<HearingDetails />} />
-          <Route path=":caseId" element={<CaseDetails />} />
-          <Route path=":caseId/edit" element={<CaseForm />} />
-        </Route>
-        <Route path="/tasks" element={<CaseManagement />}>
-          <Route index element={<TaskDashboard />} />
-          <Route path="board" element={<TaskDashboard board />} />
-          <Route path="my" element={<TaskDashboard mine />} />
-          <Route path="new" element={<TaskForm />} />
-          <Route path=":taskId/edit" element={<TaskForm />} />
-          <Route path=":taskId" element={<TaskDetails />} />
-        </Route>
-        <Route path="/quotations" element={<CaseManagement />}>
-          <Route index element={<QuotationsOverview />} />
-          <Route path="new" element={<QuotationForm />} />
-          <Route path=":id/edit" element={<QuotationForm mode="edit" />} />
-          <Route path=":id/revision" element={<QuotationForm mode="revision" />} />
-          <Route path=":id" element={<QuotationDetails />} />
-        </Route>
-        <Route element={<CaseManagement />}>
-          <Route path="/notifications" element={<NotificationsPage />} />
-          <Route path="/notification-preferences" element={<NotificationPreferences />} />
-          <Route path="/activity" element={<OrganisationActivity />} />
-        </Route>
-        <Route path="/invoices" element={<CaseManagement />}>
-          <Route index element={<InvoicesOverview />} />
-          <Route path="new" element={<InvoiceForm />} />
-          <Route path=":id/edit" element={<InvoiceForm edit />} />
-          <Route path=":id" element={<InvoiceDetails />} />
-        </Route>
-        <Route path="/engagements" element={<CaseManagement />}>
-          <Route index element={<EngagementsPage />} />
-        </Route>
+          <Route path="/home" element={<Navigate to="/organizations" replace />} />
+          <Route element={<WorkspaceLayout />}>
+            <Route path="/organizations" element={<OrganizationManagement />} />
+            <Route path="/clients">
+              <Route index element={<ClientList />} />
+              <Route path="new" element={<ClientForm />} />
+              <Route path=":clientId" element={<ClientDetails />} />
+              <Route path=":clientId/edit" element={<ClientForm />} />
+            </Route>
+            <Route path="/cases">
+              <Route index element={<CaseList />} />
+              <Route path="new" element={<CaseForm />} />
+              <Route path="my" element={<CaseList mine />} />
+              <Route path="stages" element={<CaseStageSettings />} />
+              <Route path="hearings" element={<HearingsDashboard />} />
+              <Route path="hearings/new" element={<HearingForm />} />
+              <Route path="hearings/:hearingId" element={<HearingDetails />} />
+              <Route path=":caseId" element={<CaseDetails />} />
+              <Route path=":caseId/edit" element={<CaseForm />} />
+            </Route>
+            <Route path="/tasks">
+              <Route index element={<TaskDashboard />} />
+              <Route path="board" element={<TaskDashboard board />} />
+              <Route path="my" element={<TaskDashboard mine />} />
+              <Route path="new" element={<TaskForm />} />
+              <Route path=":taskId/edit" element={<TaskForm />} />
+              <Route path=":taskId" element={<TaskDetails />} />
+            </Route>
+            <Route path="/quotations">
+              <Route index element={<QuotationsOverview />} />
+              <Route path="new" element={<QuotationForm />} />
+              <Route path=":id/edit" element={<QuotationForm mode="edit" />} />
+              <Route path=":id/revision" element={<QuotationForm mode="revision" />} />
+              <Route path=":id" element={<QuotationDetails />} />
+            </Route>
+            <Route path="/notifications" element={<NotificationsPage />} />
+            <Route path="/notification-preferences" element={<NotificationPreferences />} />
+            <Route path="/activity" element={<OrganisationActivity />} />
+            <Route path="/invoices">
+              <Route index element={<InvoicesOverview />} />
+              <Route path="new" element={<InvoiceForm />} />
+              <Route path=":id/edit" element={<InvoiceForm edit />} />
+              <Route path=":id" element={<InvoiceDetails />} />
+            </Route>
+            <Route path="/engagements">
+              <Route index element={<EngagementsPage />} />
+            </Route>
+          </Route>
         </Route>
         <Route path="/quotation-approval" element={<QuotationApproval />} />
         <Route path="/accept-invitation" element={<AcceptInvitation />} />

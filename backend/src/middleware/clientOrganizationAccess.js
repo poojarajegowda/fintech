@@ -1,3 +1,4 @@
+import { permissionsFor } from "./workspaceAccess.js";
 import pool from "../config/db.js";
 
 export const requireClientOrganization = async (req, res, next) => {
@@ -9,18 +10,19 @@ export const requireClientOrganization = async (req, res, next) => {
 
   try {
     const [memberships] = await pool.query(
-      `SELECT role FROM organization_member
+      `SELECT role, permissions FROM organization_member
        WHERE organization_id = ? AND user_id = ? AND status = 'active'
        LIMIT 1`,
       [organizationId, req.loggedInUser.id],
     );
-    if (!memberships.length) {
+    if (!["owner", "admin", "member"].includes(memberships[0]?.role)) {
       return res.status(403).json({ message: "You do not have access to this organization." });
     }
 
     req.clientOrganization = {
       id: organizationId,
       role: memberships[0].role,
+      permissions: permissionsFor(memberships[0]),
       userId: req.loggedInUser.id,
     };
     return next();

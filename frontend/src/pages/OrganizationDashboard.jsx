@@ -1,3 +1,4 @@
+import { can } from "../workspaceAccess.js";
 import { Link } from "react-router-dom";
 import { useEffect, useMemo, useState } from "react";
 import axiosInstance from "../api/axiosInstance.js";
@@ -45,6 +46,7 @@ const StatusBadge = ({ status }) => (
 );
 
 const OrganizationDashboard = ({ organization, organizations, onSelectOrganization, selectedTab, onSelectTab, search, onSearchChange, user }) => {
+  const [editingAdmin, setEditingAdmin] = useState(null);
   const personal = Boolean(organization.is_personal);
   const [members, setMembers] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -56,6 +58,16 @@ const OrganizationDashboard = ({ organization, organizations, onSelectOrganizati
   const [inviteForm, setInviteForm] = useState({ first_name: "", last_name: "", email: "", role: "member" });
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+
+  async function leave() {
+    if (!window.confirm(`Leave ${organization.name}? You will need a new invitation to return.`)) return;
+    try {
+      await axiosInstance.post(`/organizations/${organization.id}/leave`);
+      window.location.replace("/organizations");
+    } catch (err) {
+      setError(err.response?.data?.message || "Could not leave the organization.");
+    }
+  }
 
   const loadMembers = async () => {
     if (!organization?.id) return;
@@ -173,7 +185,7 @@ const OrganizationDashboard = ({ organization, organizations, onSelectOrganizati
     }
   };
 
-  const nameFor = (member) => [member.first_name, member.last_name].filter(Boolean).join(" ") || member.email;
+
   const expiryCopy = (member) => {
     if (member.status === "expired") return "Expired";
     if (!member.invitation_expires_at) return "Pending";
@@ -207,12 +219,14 @@ const OrganizationDashboard = ({ organization, organizations, onSelectOrganizati
             </div>
           </div>
         </div>
-        {personal ? (
+        <div className="flex flex-wrap items-center gap-2">
           <Link to={`/organizations?organization=${organization.id}&create=1`} className="w-fit rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-indigo-700 shadow-sm hover:bg-indigo-50">Create an organization</Link>
-        ) : <button type="button" onClick={() => setIsSettingsOpen(true)} className="inline-flex w-fit items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600">
+          {!personal && organization.role !== "owner" && <button className="rounded-lg px-3 py-2 text-sm font-semibold text-rose-700 hover:bg-rose-50" onClick={leave}>Leave organization</button>}
+          {!personal && can(organization, "settings") && <button type="button" onClick={() => setIsSettingsOpen(true)} className="inline-flex w-fit items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600">
           <Icon className="h-4 w-4"><circle cx="12" cy="12" r="3" /><path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.6a8 8 0 0 1-1.7 1l-.3 1.8h-2.8l-.3-1.8a8 8 0 0 1-1.7-1l-1.7.6-1.4-2.4 1.4-1.1a7 7 0 0 1 0-2l-1.4-1.1 1.4-2.4 1.7.6a8 8 0 0 1 1.7-1l.3-1.8h2.8l.3 1.8a8 8 0 0 1 1.7 1l1.7-.6 1.4 2.4-1.4 1.1a7 7 0 0 1 0 2Z" /></Icon>
           Organization settings
         </button>}
+        </div>
       </div>
 
       <div className="mt-5 flex gap-6 border-b border-slate-200" role="tablist" aria-label="Workspace sections">
@@ -228,12 +242,12 @@ const OrganizationDashboard = ({ organization, organizations, onSelectOrganizati
       </div>
 
       {selectedTab === "members" && (
-        <div className="mt-6 grid gap-5 xl:grid-cols-[minmax(0,1.8fr)_minmax(290px,1fr)]">
+        <div className={`mt-6 grid gap-5 ${canInvite ? "xl:grid-cols-[minmax(0,1.8fr)_minmax(290px,1fr)]" : ""}`}>
           <section className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <h2 className="text-lg font-bold tracking-tight text-slate-950">Organization members</h2>
-                <p className="mt-1 text-sm text-slate-500">Manage your team members and their roles.</p>
+                <p className="mt-1 text-sm text-slate-500">{canInvite ? "Manage your team members and their roles." : "People who share your assigned cases."}</p>
               </div>
               {canInvite && <button type="button" onClick={() => { setError(""); setIsInviteOpen(true); }} className="inline-flex items-center justify-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700"><Icon className="h-4 w-4"><path d="M12 5v14M5 12h14" /></Icon>Invite member</button>}
             </div>
@@ -255,6 +269,8 @@ const OrganizationDashboard = ({ organization, organizations, onSelectOrganizati
                       <td className="px-3 py-3"><StatusBadge status={member.status} /></td>
                       <td className="px-3 py-3 text-xs text-slate-500">{member.status === "active" ? formatDate(member.joined_at) : "—"}</td>
                       <td className="relative px-3 py-3 text-right">
+                        {member.can_change_role && member.role === "admin" &&
+                          <button className="mr-2 font-semibold text-indigo-700" onClick={() => setEditingAdmin(member)}>Permissions</button>}
                         {member.can_remove && <button type="button" aria-label={`Actions for ${nameFor(member)}`} aria-expanded={activeMenuId === member.membership_id} onClick={() => setActiveMenuId(activeMenuId === member.membership_id ? null : member.membership_id)} className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-900"><Icon className="h-4 w-4"><circle cx="5" cy="12" r="1" /><circle cx="12" cy="12" r="1" /><circle cx="19" cy="12" r="1" /></Icon></button>}
                         {activeMenuId === member.membership_id && <div className="absolute right-4 top-11 z-20 w-40 rounded-xl border border-slate-200 bg-white p-1 text-left shadow-xl"><button type="button" onClick={() => removeMember(member)} className="w-full rounded-lg px-3 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50">{member.status === "active" ? "Remove member" : "Revoke invitation"}</button></div>}
                       </td>
@@ -266,7 +282,7 @@ const OrganizationDashboard = ({ organization, organizations, onSelectOrganizati
             </div>
           </section>
 
-          <div className="space-y-5">
+          {canInvite && <div className="space-y-5">
             <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
               <div className="flex items-center justify-between gap-3">
                 <h2 className="flex items-center gap-2 text-sm font-bold text-slate-900"><Icon className="h-4 w-4 text-indigo-600"><path d="M4 5h16v15H4zM8 3v4m8-4v4M4 10h16" /></Icon>Pending invitations</h2>
@@ -287,7 +303,7 @@ const OrganizationDashboard = ({ organization, organizations, onSelectOrganizati
               </div>
               <div className="mt-3 rounded-xl bg-slate-50 px-3 py-3"><p className="text-[11px] font-medium uppercase tracking-wide text-slate-400">Organization owner</p><p className="mt-1 text-xs font-semibold text-slate-700">{ownerName}</p></div>
             </section>
-          </div>
+          </div>}
         </div>
       )}
 
@@ -317,7 +333,7 @@ const OrganizationDashboard = ({ organization, organizations, onSelectOrganizati
         </div>
       )}
 
-      {!personal && selectedTab === "overview" && (
+      {canInvite && selectedTab === "overview" && (
         <div className="mt-6 grid gap-5 md:grid-cols-3">
           <MetricCard icon={<Icon><circle cx="9" cy="8" r="3" /><path d="M3.5 20a5.5 5.5 0 0 1 11 0" /></Icon>} label="Active members" value={activeMembers.length} hint="People with access to this organization" />
           <MetricCard icon={<Icon><path d="M4 5h16v15H4zM8 3v4m8-4v4M4 10h16" /></Icon>} label="Pending invitations" value={pendingInvitations.length} hint="Invites waiting to be accepted" />
@@ -330,11 +346,17 @@ const OrganizationDashboard = ({ organization, organizations, onSelectOrganizati
           <button type="button" aria-label="Close invite member panel" onClick={() => setIsInviteOpen(false)} className="absolute inset-0 h-full w-full bg-slate-950/40" />
           <aside role="dialog" aria-modal="true" aria-labelledby="invite-member-title" className="absolute right-0 top-0 flex h-full w-full flex-col overflow-y-auto bg-white shadow-2xl sm:w-1/2">
             <div className="flex items-start justify-between border-b border-slate-100 px-6 py-5 sm:px-8"><div><p className="text-xs font-semibold uppercase tracking-[0.14em] text-indigo-600">{organization.name}</p><h2 id="invite-member-title" className="mt-2 text-2xl font-semibold tracking-tight">Invite a member</h2><p className="mt-2 text-sm leading-6 text-slate-500">They’ll receive an email invitation and join after accepting it.</p></div><button type="button" onClick={() => setIsInviteOpen(false)} aria-label="Close panel" className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700"><Icon><path d="m6 6 12 12M18 6 6 18" /></Icon></button></div>
-            <form onSubmit={sendInvitation} className="flex flex-1 flex-col px-6 py-6 sm:px-8"><div className="space-y-5"><div className="grid gap-4 sm:grid-cols-2"><label className="text-sm font-medium text-slate-700">First name<input required maxLength={100} autoComplete="given-name" value={inviteForm.first_name} onChange={(event) => setInviteForm((current) => ({ ...current, first_name: event.target.value }))} className="mt-2 w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10" /></label><label className="text-sm font-medium text-slate-700">Last name<input required maxLength={100} autoComplete="family-name" value={inviteForm.last_name} onChange={(event) => setInviteForm((current) => ({ ...current, last_name: event.target.value }))} className="mt-2 w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10" /></label></div><label className="block text-sm font-medium text-slate-700">Email address<input type="email" required autoComplete="email" autoCapitalize="none" value={inviteForm.email} onChange={(event) => setInviteForm((current) => ({ ...current, email: event.target.value }))} placeholder="colleague@example.com" className="mt-2 w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10" /></label><label className="block text-sm font-medium text-slate-700">Organization role<select value={inviteForm.role} onChange={(event) => setInviteForm((current) => ({ ...current, role: event.target.value }))} className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10"><option value="member">Member</option><option value="admin" disabled={organization.role !== "owner"}>Admin</option></select></label></div><div className="mt-auto flex flex-col-reverse gap-3 pt-8 sm:flex-row sm:justify-end"><button type="button" onClick={() => setIsInviteOpen(false)} className="rounded-xl border border-slate-200 px-5 py-3 text-sm font-semibold text-slate-600 hover:bg-slate-50">Cancel</button><button type="submit" disabled={isSendingInvitation} className="rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60">{isSendingInvitation ? "Sending invitation…" : "Invite member"}</button></div></form>
+            <form onSubmit={sendInvitation} className="flex flex-1 flex-col px-6 py-6 sm:px-8"><div className="space-y-5"><div className="grid gap-4 sm:grid-cols-2"><label className="text-sm font-medium text-slate-700">First name<input required maxLength={100} autoComplete="given-name" value={inviteForm.first_name} onChange={(event) => setInviteForm((current) => ({ ...current, first_name: event.target.value }))} className="mt-2 w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10" /></label><label className="text-sm font-medium text-slate-700">Last name<input required maxLength={100} autoComplete="family-name" value={inviteForm.last_name} onChange={(event) => setInviteForm((current) => ({ ...current, last_name: event.target.value }))} className="mt-2 w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10" /></label></div><label className="block text-sm font-medium text-slate-700">Email address<input type="email" required autoComplete="email" autoCapitalize="none" value={inviteForm.email} onChange={(event) => setInviteForm((current) => ({ ...current, email: event.target.value }))} placeholder="colleague@example.com" className="mt-2 w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10" /></label><label className="block text-sm font-medium text-slate-700">Organization role<select value={inviteForm.role} onChange={(event) => setInviteForm((current) => ({ ...current, role: event.target.value }))} className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10"><option value="member">Member</option>{organization.role === "owner" && <option value="admin">Admin</option>}</select></label></div><div className="mt-auto flex flex-col-reverse gap-3 pt-8 sm:flex-row sm:justify-end"><button type="button" onClick={() => setIsInviteOpen(false)} className="rounded-xl border border-slate-200 px-5 py-3 text-sm font-semibold text-slate-600 hover:bg-slate-50">Cancel</button><button type="submit" disabled={isSendingInvitation} className="rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60">{isSendingInvitation ? "Sending invitation…" : "Invite member"}</button></div></form>
           </aside>
         </div>
       )}
 
+      {editingAdmin && <AdminPermissions member={editingAdmin} organizationId={organization.id}
+        onClose={() => setEditingAdmin(null)} onSaved={() => {
+          setEditingAdmin(null);
+          setNotice("Permissions updated.");
+          loadMembers();
+        }} />}
       {isSettingsOpen && <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4"><section role="dialog" aria-modal="true" aria-labelledby="organization-settings-title" className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl"><div className="flex items-start justify-between"><div><p className="text-xs font-bold uppercase tracking-wider text-indigo-600">Organization</p><h2 id="organization-settings-title" className="mt-2 text-xl font-bold">Organization settings</h2></div><button type="button" aria-label="Close settings" onClick={() => setIsSettingsOpen(false)} className="rounded-lg p-2 text-slate-400 hover:bg-slate-100"><Icon><path d="m6 6 12 12M18 6 6 18" /></Icon></button></div><dl className="mt-6 space-y-4 text-sm"><div><dt className="text-slate-500">Organization name</dt><dd className="mt-1 font-semibold text-slate-900">{organization.name}</dd></div><div><dt className="text-slate-500">Your role</dt><dd className="mt-1"><RoleBadge role={organization.role} /></dd></div><div><dt className="text-slate-500">Created</dt><dd className="mt-1 font-semibold text-slate-900">{createdAt}</dd></div></dl><button type="button" onClick={() => setIsSettingsOpen(false)} className="mt-7 w-full rounded-xl bg-indigo-600 px-4 py-3 text-sm font-semibold text-white hover:bg-indigo-700">Done</button></section></div>}
     </div>
   );
@@ -345,3 +367,49 @@ const Metric = ({ icon, label, value }) => <div className="rounded-xl bg-slate-5
 const MetricCard = ({ icon, label, value, hint, capitalize = false }) => <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">{icon}</span><p className="mt-4 text-sm font-semibold text-slate-500">{label}</p><p className={`mt-1 text-3xl font-bold tracking-tight text-slate-950 ${capitalize ? "capitalize" : ""}`}>{value}</p><p className="mt-2 text-xs leading-5 text-slate-400">{hint}</p></section>;
 
 export default OrganizationDashboard;
+
+const adminOptions = [
+  ["quotations", "Quotations and engagements"],
+  ["invoices", "Create and manage invoices"],
+  ["payments", "Record and reverse payments"],
+  ["analytics", "View financial totals"],
+  ["settings", "View organization settings"],
+];
+
+function AdminPermissions({ member, organizationId, onClose, onSaved }) {
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  async function save(event) {
+    event.preventDefault();
+    const permissions = new FormData(event.currentTarget).getAll("permission");
+    setSaving(true);
+    try {
+      await axiosInstance.put(`/organizations/${organizationId}/members/${member.membership_id}/permissions`, { permissions });
+      onSaved();
+    } catch (err) {
+      setError(err.response?.data?.message || "Could not save permissions.");
+      setSaving(false);
+    }
+  }
+  return <dialog ref={node => { if (node && !node.open) node.showModal(); }} onCancel={onClose}
+    aria-labelledby="permissions-title" className="m-auto w-full max-w-md rounded-2xl p-6 text-slate-900 shadow-xl backdrop:bg-slate-950/40">
+    <form onSubmit={save}>
+      <h2 id="permissions-title" className="text-xl font-semibold">Admin permissions</h2>
+      <p className="mt-1 text-sm text-slate-500">{nameFor(member)} · {member.email}</p>
+      <div className="my-5 divide-y divide-slate-100">
+        {adminOptions.map(([key, label]) => <label key={key} className="flex cursor-pointer items-center gap-3 py-3 text-sm">
+          <input type="checkbox" name="permission" value={key} defaultChecked={member.grants_json?.includes(key)}
+            className="size-4 accent-indigo-600" />{label}
+        </label>)}
+      </div>
+      <p className="mb-4 text-xs text-slate-500">Payment access includes viewing invoices. Financial totals are granted separately.</p>
+      {error && <p role="alert" className="mb-3 text-sm text-rose-700">{error}</p>}
+      <div className="flex justify-end gap-3">
+        <button type="button" disabled={saving} className="px-3 text-sm" onClick={onClose}>Cancel</button>
+        <button disabled={saving} className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white">Save permissions</button>
+      </div>
+    </form>
+  </dialog>;
+}
+
+const nameFor = (member) => [member.first_name, member.last_name].filter(Boolean).join(" ") || member.email;

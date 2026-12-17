@@ -99,9 +99,9 @@ export default function CaseForm() {
     const payload = editing ? {
       case_title: form.case_title, case_type: form.case_type, assessment_year: form.assessment_year, authority: form.authority,
       authority_reference: form.authority_reference,
-      assigned_to_user_id: Number(form.assigned_to_user_id), supporting_user_ids: supportingIds.map(Number), priority: form.priority, description: form.description,
+      assigned_to_user_id: Number(form.assigned_to_user_id), supporting_user_ids: organization.role === "member" ? undefined : supportingIds.map(Number), priority: form.priority, description: form.description,
     } : {
-      ...form, current_stage: stages.find((stage) => String(stage.id) === currentStageId)?.stage_name || "", client_id: Number(form.client_id), assigned_to_user_id: Number(form.assigned_to_user_id), supporting_user_ids: supportingIds.map(Number),
+      ...form, current_stage: stages.find((stage) => String(stage.id) === currentStageId)?.stage_name || "", client_id: Number(form.client_id), assigned_to_user_id: Number(form.assigned_to_user_id), supporting_user_ids: organization.role === "member" ? undefined : supportingIds.map(Number),
     };
     try {
       if (editing) await axiosInstance.put(`/cases/${encodeURIComponent(caseId)}`, payload, caseRequestConfig(organizationId));
@@ -150,7 +150,7 @@ export default function CaseForm() {
         {label("Priority", "priority", searchable("priority", priorityOptions, "Select priority"))}
         {!editing && label("Status", "status", searchable("status", statusOptions, "Select status"))}
       </div></section>
-      <CaseTeamPicker members={members} primaryId={form.assigned_to_user_id} supportingIds={supportingIds} onPrimaryChange={changePrimary} onSupportingChange={setSupportingIds} />{fieldErrors.assigned_to_user_id && <p className="text-xs text-rose-700">{fieldErrors.assigned_to_user_id}</p>}
+      {organization.role !== "member" && <CaseTeamPicker members={members} primaryId={form.assigned_to_user_id} supportingIds={supportingIds} onPrimaryChange={changePrimary} onSupportingChange={setSupportingIds} />}{fieldErrors.assigned_to_user_id && <p className="text-xs text-rose-700">{fieldErrors.assigned_to_user_id}</p>}
       <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end"><Link to={backUrl} className="rounded-xl border border-slate-200 px-5 py-3 text-center text-sm font-semibold text-slate-600 hover:bg-slate-50">Cancel</Link><button type="submit" disabled={saving} className="rounded-xl bg-indigo-600 px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-indigo-600/20 hover:bg-indigo-700 disabled:opacity-60">{saving ? "Saving…" : editing ? "Save changes" : "Create case"}</button></div>
     </form>
   </section>;
