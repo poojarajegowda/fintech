@@ -4,6 +4,7 @@ import {
   createOrganization,
   createOrganizationInvitation,
   getOrganizationInvitation,
+  getOnboarding,
   listOrganizationMembers,
   listOrganizations,
   removeOrganizationMember,
@@ -17,6 +18,9 @@ organizationRouter.get("/invitations/:token", getOrganizationInvitation);
 organizationRouter.post("/invitations/:token/accept", authMiddleware, acceptOrganizationInvitation);
 
 organizationRouter.use(authMiddleware);
+organizationRouter.get("/onboarding", getOnboarding);
+organizationRouter.post("/onboarding", createOrganization);
+organizationRouter.post("/pending/:invitationId/accept", acceptOrganizationInvitation);
 organizationRouter.get("/", listOrganizations);
 organizationRouter.post("/", createOrganization);
 organizationRouter.post("/:organizationId/invitations", createOrganizationInvitation);

@@ -70,7 +70,7 @@ const OrganizationManagement = () => {
       .then((userResponse) => axiosInstance.get("/organizations").then((organizationResponse) => ({ userResponse, organizationResponse })))
       .then(({ organizationResponse, userResponse }) => {
         if (!active) return;
-        const rows = organizationResponse.data.data || [];
+        const rows = (organizationResponse.data.data || []).filter(org => !org.is_personal);
         setOrganizations(rows);
         const requestedOrganization = rows.find((organization) => String(organization.id) === requestedOrganizationId);
         if (rows.length) setSelectedOrganizationId(String(requestedOrganization?.id || rows[0].id));

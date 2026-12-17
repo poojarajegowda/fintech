@@ -175,6 +175,7 @@ const AcceptInvitation = () => {
                   </div>
                 )}
 
+                {emailMatches && <Link to="/home" state={{ deferInvitation: true }} className="mt-4 block text-center text-sm font-semibold text-indigo-600">Decide later</Link>}
                 <p className="mt-5 text-center text-xs leading-5 text-slate-400">This invitation is private to {invitation.email}. Your organization membership stays pending until you accept.</p>
               </>
             ) : (
@@ -182,6 +183,7 @@ const AcceptInvitation = () => {
                 <h2 className="text-3xl font-semibold tracking-tight text-slate-950">Invitation unavailable</h2>
                 {(error || loadError) && <p role="alert" className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm leading-6 text-rose-700">{error || loadError}</p>}
                 <p className="mt-3 text-sm leading-6 text-slate-500">Ask the organization admin to send you a new invitation.</p>
+                <Link className="mt-5 block font-semibold text-indigo-600" to="/home">Continue to Firmora →</Link>
               </div>
             )}
           </div>

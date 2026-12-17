@@ -27,8 +27,33 @@ const getMembership = async (organizationId, userId) => {
   return rows[0] || null;
 };
 
+export const getOnboarding = async (req, res) => {
+  const [[user]] = await pool.query(
+    "SELECT email, first_name, onboarded_at FROM user WHERE id = ? AND email_verified = 1",
+    [req.loggedInUser.id],
+  );
+  if (!user) return res.status(403).json({ message: "Verify your email to continue." });
+  const [invitations] = await pool.query(
+    `SELECT m.id, m.role, o.name, CONCAT_WS(' ', u.first_name, u.last_name) AS inviter,
+            SHA2(m.invitation_token_hash, 256) AS revision
+     FROM organization_member m JOIN organization o ON o.id = m.organization_id
+     JOIN user u ON u.id = m.added_by_user_id
+     WHERE m.invite_email = ? AND CAST(LOWER(m.invite_email) AS BINARY) = CAST(LOWER(?) AS BINARY)
+       AND m.status = 'pending' AND m.invitation_expires_at > ?
+       AND m.invitation_token_hash IS NOT NULL AND o.is_personal = 0
+     ORDER BY m.created_at DESC`,
+    [user.email, user.email, new Date()],
+  );
+  res.json({ data: { required: !user.onboarded_at, email: user.email, firstName: user.first_name, invitations } });
+};
+
 export const createOrganization = async (req, res) => {
-  const name = typeof req.body?.name === "string" ? req.body.name.trim() : "";
+  const onboarding = req.route.path === "/onboarding";
+  const personal = onboarding && req.body?.mode === "personal";
+  if (onboarding && !["personal", "organization"].includes(req.body?.mode)) {
+    return res.status(400).json({ message: "Choose a workspace type." });
+  }
+  const name = personal ? "Personal workspace" : typeof req.body?.name === "string" ? req.body.name.trim() : "";
   if (!name || name.length > 150) {
     return res.status(400).json({ message: "Organization name is required (up to 150 characters)." });
   }
@@ -38,15 +63,20 @@ export const createOrganization = async (req, res) => {
   try {
     await connection.beginTransaction();
     transactionStarted = true;
-    const [organizationResult] = await connection.query(
-      "INSERT INTO organization (name, created_by_user_id) VALUES (?, ?)",
-      [name, req.loggedInUser.id],
-    );
     const [owners] = await connection.query(
-      "SELECT LOWER(email) AS email FROM `user` WHERE id = ? LIMIT 1",
+      "SELECT LOWER(email) AS email, onboarded_at FROM user WHERE id = ? AND email_verified = 1 FOR UPDATE",
       [req.loggedInUser.id],
     );
-    if (!owners.length) throw new Error("Authenticated organization owner no longer exists");
+    if (!owners.length || (onboarding && owners[0].onboarded_at)) {
+      await connection.rollback();
+      return res.status(owners.length ? 409 : 403).json({
+        message: owners.length ? "Setup already completed. Refresh to continue." : "Verify your email to continue.",
+      });
+    }
+    const [organizationResult] = await connection.query(
+      "INSERT INTO organization (name, created_by_user_id, is_personal) VALUES (?, ?, ?)",
+      [name, req.loggedInUser.id, personal],
+    );
     await connection.query(
       `INSERT INTO organization_member (organization_id, user_id, invite_email, role, added_by_user_id)
        VALUES (?, ?, ?, 'owner', ?)`,
@@ -56,6 +86,7 @@ export const createOrganization = async (req, res) => {
       "SELECT created_at FROM organization WHERE id = ? LIMIT 1",
       [organizationResult.insertId],
     );
+    await connection.query("UPDATE user SET onboarded_at = UTC_TIMESTAMP() WHERE id = ? AND onboarded_at IS NULL", [req.loggedInUser.id]);
     await connection.commit();
     transactionStarted = false;
 
@@ -86,7 +117,7 @@ export const createOrganization = async (req, res) => {
 export const listOrganizations = async (req, res) => {
   try {
     const [organizations] = await pool.query(
-      `SELECT o.id, o.name, o.created_at, om.role
+      `SELECT o.id, o.name, o.created_at, o.is_personal, om.role
        FROM organization o
        JOIN organization_member om ON om.organization_id = o.id
        WHERE om.user_id = ? AND om.status = 'active'
@@ -176,7 +207,7 @@ export const createOrganizationInvitation = async (req, res) => {
     }
 
     const [organizations] = await pool.query(
-      "SELECT name FROM organization WHERE id = ? LIMIT 1",
+      "SELECT name FROM organization WHERE id = ? AND is_personal = 0 LIMIT 1",
       [organizationId],
     );
     if (!organizations.length) return res.status(404).json({ message: "Organization not found." });
@@ -437,7 +468,9 @@ export const getOrganizationInvitation = async (req, res) => {
 
 export const acceptOrganizationInvitation = async (req, res) => {
   const { token } = req.params;
-  if (!/^[a-f0-9]{64}$/i.test(token)) {
+  const pendingId = parseId(req.params.invitationId);
+  const revision = req.body?.revision;
+  if (pendingId ? !/^[a-f0-9]{64}$/i.test(revision) : !/^[a-f0-9]{64}$/i.test(token)) {
     return res.status(404).json({ message: "This invitation is invalid or has expired." });
   }
 
@@ -448,7 +481,7 @@ export const acceptOrganizationInvitation = async (req, res) => {
     transactionStarted = true;
 
     const [userRows] = await connection.query(
-      "SELECT id, email, email_verified FROM `user` WHERE id = ? LIMIT 1",
+      "SELECT id, email, email_verified FROM `user` WHERE id = ? LIMIT 1 FOR UPDATE",
       [req.loggedInUser.id],
     );
     const user = userRows[0];
@@ -463,16 +496,13 @@ export const acceptOrganizationInvitation = async (req, res) => {
               om.status, om.invitation_expires_at, o.name AS organization_name
        FROM organization_member om
        JOIN organization o ON o.id = om.organization_id
-       WHERE om.invitation_token_hash = ?
+       WHERE o.is_personal = 0 AND om.status = 'pending' AND om.invitation_expires_at > ?
+         AND ${pendingId ? "om.id = ? AND SHA2(om.invitation_token_hash, 256) = ? AND om.invite_email = ?" : "om.invitation_token_hash = ?"}
        LIMIT 1 FOR UPDATE`,
-      [hashVerificationToken(token)],
+      pendingId ? [new Date(), pendingId, revision, user.email] : [new Date(), hashVerificationToken(token)],
     );
     const invitation = rows[0];
-    if (
-      !invitation ||
-      invitation.status !== "pending" ||
-      new Date(invitation.invitation_expires_at).getTime() <= Date.now()
-    ) {
+    if (!invitation) {
       await connection.rollback();
       transactionStarted = false;
       return res.status(404).json({ message: "This invitation is invalid or has expired." });
@@ -491,6 +521,7 @@ export const acceptOrganizationInvitation = async (req, res) => {
        WHERE id = ? AND status = 'pending'`,
       [user.id, invitation.id],
     );
+    await connection.query("UPDATE user SET onboarded_at = UTC_TIMESTAMP() WHERE id = ? AND onboarded_at IS NULL", [user.id]);
     await connection.commit();
     transactionStarted = false;
     return res.status(200).json({

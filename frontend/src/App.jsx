@@ -1,4 +1,5 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import WorkspaceSetup from './pages/WorkspaceSetup'
 import Home from './pages/Home'
 import Login from './pages/Login'
 import Signup from './pages/Signup'
@@ -35,6 +36,7 @@ function App() {
         <Route path="/signup" element={<Signup />} />
         <Route path="/login" element={<Login />} />
         <Route path="/forgot-password" element={<ForgotPassword />} />
+        <Route element={<WorkspaceSetup />}>
         <Route path="/home" element={<Home />} />
         <Route path="/organizations" element={<OrganizationManagement />} />
         <Route path="/clients" element={<ClientManagement />}>
@@ -82,6 +84,7 @@ function App() {
         </Route>
         <Route path="/engagements" element={<CaseManagement />}>
           <Route index element={<EngagementsPage />} />
+        </Route>
         </Route>
         <Route path="/quotation-approval" element={<QuotationApproval />} />
         <Route path="/accept-invitation" element={<AcceptInvitation />} />

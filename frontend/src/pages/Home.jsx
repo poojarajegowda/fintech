@@ -2,7 +2,8 @@ import { tagline } from "../brand.js";
 import FirmoraLogo from "../components/FirmoraLogo.jsx";
 import NotificationBell from "../components/NotificationBell.jsx";
 import { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { PendingInvitations } from "./WorkspaceSetup.jsx";
+import { Link, useNavigate, useOutletContext } from "react-router-dom";
 import axiosInstance from "../api/axiosInstance.js";
 import FeedbackToast from "../components/FeedbackToast.jsx";
 
@@ -17,7 +18,10 @@ const Home = () => {
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [logoutError, setLogoutError] = useState("");
   const [user, setUser] = useState("");
-  const [organizationId, setOrganizationId] = useState("");
+  const { invitations, onJoined } = useOutletContext();
+  const [organizations, setOrganizations] = useState([]);
+  const personal = organizations.find(org => org.is_personal);
+  const organizationId = personal?.id || organizations[0]?.id;
   const navigate = useNavigate();
 
 
@@ -26,10 +30,9 @@ const Home = () => {
     const fetchCurrentUser = async () => {
       try {
         const response = await axiosInstance.get("/auth/me");
-        console.log(response)
         setUser(response.data.data);
         const orgs = await axiosInstance.get("/organizations");
-        setOrganizationId(orgs.data.data?.[0]?.id || "");
+        setOrganizations(orgs.data.data || []);
       } catch (error) {
         if (error.response?.status === 401) {
           navigate("/login", { replace: true });
@@ -45,7 +48,7 @@ const Home = () => {
     setLogoutError("");
 
     try {
-      await axiosInstance.post("http://localhost:3000/auth/logout",{});
+      await axiosInstance.post("/auth/logout",{});
       navigate("/login", { replace: true });
     } catch (error) {
       setLogoutError(
@@ -81,8 +84,20 @@ const Home = () => {
             Welcome {user?.first_name || "there"}
           </h1>
           <p className="mt-2 text-slate-600">{tagline}</p>
+          {personal && (
+            <div className="mt-8 max-w-3xl rounded-2xl border border-slate-200 bg-white p-6">
+              <h2 className="text-lg font-bold">Personal workspace</h2>
+              <p className="mt-1 text-sm text-slate-500">Only you can access this workspace.</p>
+              <div className="mt-5 grid gap-3 sm:grid-cols-3">
+                {["clients", "cases", "tasks"].map(area => (
+                  <Link key={area} to={`/${area}?organization=${personal.id}`} className="rounded-xl bg-indigo-50 p-4 font-semibold capitalize text-indigo-700 hover:bg-indigo-100">{area} →</Link>
+                ))}
+              </div>
+            </div>
+          )}
+          <PendingInvitations invitations={invitations} onJoined={onJoined} />
           <Link to="/organizations" className="mt-6 inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-indigo-600/20 transition hover:bg-indigo-700">
-            Manage organizations <span aria-hidden="true">→</span>
+            {personal && organizations.length === 1 ? "Create an organization" : "Manage organizations"} <span aria-hidden="true">→</span>
           </Link>
         </section>
         {logoutError && (

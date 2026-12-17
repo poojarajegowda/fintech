@@ -94,7 +94,7 @@ const OrganizationDashboard = ({ organization, organizations, onSelectOrganizati
 
   const activeMembers = members.filter((member) => member.status === "active");
   const pendingInvitations = members.filter((member) => member.status === "pending" || member.status === "expired");
-  const canInvite = ["owner", "admin"].includes(organization?.role);
+  const canInvite = !organization.is_personal && ["owner", "admin"].includes(organization?.role);
   const filteredMembers = useMemo(() => {
     const query = search.trim().toLowerCase();
     if (!query) return members;
