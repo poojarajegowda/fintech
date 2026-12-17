@@ -1,5 +1,5 @@
 import DashboardOverview from "../components/DashboardOverview.jsx";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import axiosInstance from "../api/axiosInstance.js";
 import FeedbackToast from "../components/FeedbackToast.jsx";
 
@@ -44,13 +44,26 @@ const StatusBadge = ({ status }) => (
   </span>
 );
 
+function MemberIdentity({ member }) {
+  return <div className="flex items-center gap-3">
+    <span aria-hidden="true" className={`hidden size-10 shrink-0 place-items-center rounded-full text-sm font-bold sm:grid ${roleTone[member.role]}`}>
+      {initials(member.first_name, member.last_name, member.email)}
+    </span>
+    <div className="wrap-anywhere">
+      <p className="font-semibold text-slate-900">{nameFor(member)}</p>
+      {(member.first_name || member.last_name) && <p className="mt-0.5 text-xs text-slate-500">{member.email}</p>}
+    </div>
+  </div>;
+}
+
 const OrganizationDashboard = ({ organization, selectedTab, onSelectTab, search, onSearchChange, user }) => {
   const [editingAdmin, setEditingAdmin] = useState(null);
   const personal = Boolean(organization.is_personal);
   const [members, setMembers] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isInviteOpen, setIsInviteOpen] = useState(false);
-  const [activeMenuId, setActiveMenuId] = useState(null);
+  const [selectedMember, setSelectedMember] = useState(null);
+  const details = useRef(null);
   const [isSendingInvitation, setIsSendingInvitation] = useState(false);
   const [savingMembershipId, setSavingMembershipId] = useState(null);
   const [inviteForm, setInviteForm] = useState({ first_name: "", last_name: "", email: "", role: "member" });
@@ -148,7 +161,8 @@ const OrganizationDashboard = ({ organization, selectedTab, onSelectTab, search,
   };
 
   const removeMember = async (member) => {
-    setActiveMenuId(null);
+    const action = member.status === "active" ? "Remove member" : "Revoke invitation";
+    if (!window.confirm(`${action} for ${nameFor(member)} in ${organization.name}?`)) return;
     setError("");
     setNotice("");
     setSavingMembershipId(member.membership_id);
@@ -189,7 +203,8 @@ const OrganizationDashboard = ({ organization, selectedTab, onSelectTab, search,
     if (!member.invitation_expires_at) return "Pending";
     return `Expires ${formatDate(member.invitation_expires_at)}`;
   };
-  const ownerName = user?.full_name || [user?.first_name, user?.last_name].filter(Boolean).join(" ") || "Organization owner";
+  const owner = activeMembers.find(member => member.role === "owner");
+  const ownerName = owner ? nameFor(owner) : "—";
   const now = new Date();
   const hour = now.getHours();
   const greeting = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
@@ -231,11 +246,14 @@ const OrganizationDashboard = ({ organization, selectedTab, onSelectTab, search,
       </div>}
 
       {selectedTab === "members" && (
-        <div className={`mt-6 grid gap-5 ${canInvite ? "xl:grid-cols-[minmax(0,1.8fr)_minmax(290px,1fr)]" : ""}`}>
+        <div className="mt-6 grid min-w-0 grid-cols-1 gap-5">
           <section className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <h2 className="text-lg font-bold tracking-tight text-slate-950">Organization members</h2>
+                <h2 className="flex items-center gap-2 text-lg font-bold tracking-tight text-slate-950">
+                  Organization members
+                  {!isLoading && <span className="rounded-full bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-700">{filteredMembers.length}</span>}
+                </h2>
                 <p className="mt-1 text-sm text-slate-500">{canInvite ? "Manage your team members and their roles." : "People who share your assigned cases."}</p>
               </div>
               {canInvite && <button type="button" onClick={() => { setError(""); setIsInviteOpen(true); }} className="inline-flex items-center justify-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700"><Icon className="h-4 w-4"><path d="M12 5v14M5 12h14" /></Icon>Invite member</button>}
@@ -243,35 +261,86 @@ const OrganizationDashboard = ({ organization, selectedTab, onSelectTab, search,
             <label className="relative mt-5 block max-w-sm">
               <span className="sr-only">Search members</span>
               <Icon className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 4 4" /></Icon>
-              <input type="search" value={search} onChange={(event) => onSearchChange(event.target.value)} placeholder="Search members..." className="w-full rounded-lg border border-slate-200 bg-white py-2.5 pl-9 pr-3 text-sm outline-none transition placeholder:text-slate-400 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10" />
+              <input type="search" value={search} onChange={(event) => onSearchChange(event.target.value)} placeholder="Search by name, email or role" className="w-full rounded-lg border border-slate-200 bg-white py-2.5 pl-9 pr-3 text-sm outline-none transition placeholder:text-slate-400 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10" />
             </label>
 
-            <div className="mt-4 overflow-x-auto">
-              <table className="w-full min-w-800px text-left text-sm">
-                <thead><tr className="border-y border-slate-100 bg-slate-50/70 text-[11px] font-semibold uppercase tracking-wide text-slate-400"><th className="px-3 py-3">Name</th><th className="px-3 py-3">Email</th><th className="px-3 py-3">Role</th><th className="px-3 py-3">Status</th><th className="px-3 py-3">Joined on</th><th className="px-3 py-3 text-right">Actions</th></tr></thead>
-                <tbody className="divide-y divide-slate-100">
-                  {isLoading ? <tr><td colSpan="6" className="px-3 py-12 text-center text-sm text-slate-500">Loading members…</td></tr> : filteredMembers.map((member) => (
-                    <tr key={member.membership_id} className="hover:bg-slate-50/60">
-                      <td className="px-3 py-3"><div className="flex items-center gap-2.5"><span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-indigo-50 text-[11px] font-bold text-indigo-700">{initials(member.first_name, member.last_name, member.email)}</span><span className="font-semibold text-slate-800">{nameFor(member)}</span></div></td>
-                      <td className="px-3 py-3 text-slate-500">{member.email}</td>
-                      <td className="px-3 py-3">{member.role === "owner" || !member.can_change_role ? <RoleBadge role={member.role} /> : <select aria-label={`Role for ${nameFor(member)}`} value={member.role} disabled={savingMembershipId === member.membership_id} onChange={(event) => updateRole(member, event.target.value)} className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold capitalize text-slate-700 outline-none focus:border-indigo-500 disabled:opacity-60"><option value="member">Member</option><option value="admin">Admin</option></select>}</td>
-                      <td className="px-3 py-3"><StatusBadge status={member.status} /></td>
-                      <td className="px-3 py-3 text-xs text-slate-500">{member.status === "active" ? formatDate(member.joined_at) : "—"}</td>
-                      <td className="relative px-3 py-3 text-right">
-                        {member.can_change_role && member.role === "admin" &&
-                          <button className="mr-2 font-semibold text-indigo-700" onClick={() => setEditingAdmin(member)}>Permissions</button>}
-                        {member.can_remove && <button type="button" aria-label={`Actions for ${nameFor(member)}`} aria-expanded={activeMenuId === member.membership_id} onClick={() => setActiveMenuId(activeMenuId === member.membership_id ? null : member.membership_id)} className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-900"><Icon className="h-4 w-4"><circle cx="5" cy="12" r="1" /><circle cx="12" cy="12" r="1" /><circle cx="19" cy="12" r="1" /></Icon></button>}
-                        {activeMenuId === member.membership_id && <div className="absolute right-4 top-11 z-20 w-40 rounded-xl border border-slate-200 bg-white p-1 text-left shadow-xl"><button type="button" onClick={() => removeMember(member)} className="w-full rounded-lg px-3 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50">{member.status === "active" ? "Remove member" : "Revoke invitation"}</button></div>}
+            <div className="mt-4 overflow-x-auto rounded-xl border border-slate-200">
+              <table className="block w-full text-left text-sm sm:table">
+                <thead className="sr-only border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600 sm:not-sr-only">
+                  <tr>
+                    <th scope="col" className="px-3 py-3 sm:px-5">Member</th>
+                    <th scope="col" className="px-1 py-3 sm:px-3">Role</th>
+                    <th scope="col" className="hidden px-3 py-3 md:table-cell">Status</th>
+                    <th scope="col" className="hidden px-3 py-3 lg:table-cell">Joined on</th>
+                    <th scope="col" className="px-3 py-3 text-right sm:px-5">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="block divide-y divide-slate-100 sm:table-row-group">
+                  {isLoading ? <tr><td colSpan="5" className="py-12 text-center text-slate-500">Loading members…</td></tr> : filteredMembers.map(member => (
+                    <tr key={member.membership_id} className="grid grid-cols-[auto_1fr] items-center gap-1 p-3 transition-colors hover:bg-indigo-50/40 sm:table-row sm:p-0">
+                      <td className="col-span-2 min-w-0 pb-2 sm:px-5 sm:py-4">
+                        <MemberIdentity member={member} />
+                        <div className="mt-2 flex flex-wrap gap-1 md:hidden">
+                          <StatusBadge status={member.status} />
+                        </div>
+                      </td>
+                      <td className="sm:px-3">
+                        {member.role === "owner" || !member.can_change_role ? <RoleBadge role={member.role} /> :
+                          <select aria-label={`Role for ${nameFor(member)}`} value={member.role} disabled={savingMembershipId === member.membership_id}
+                            onChange={event => updateRole(member, event.target.value)}
+                            className={`rounded-lg border border-current/10 px-2 py-1.5 text-xs font-semibold capitalize focus:ring-2 focus:ring-indigo-400 disabled:opacity-60 ${roleTone[member.role]}`}>
+                            <option value="member">Member</option>
+                            <option value="admin">Admin</option>
+                          </select>}
+                      </td>
+                      <td className="hidden px-3 py-4 md:table-cell"><StatusBadge status={member.status} /></td>
+                      <td className="hidden px-3 py-4 text-slate-600 lg:table-cell">{member.status === "active" ? formatDate(member.joined_at) : "—"}</td>
+                      <td className="min-w-0 sm:px-5 sm:py-4">
+                        <div className="flex flex-wrap justify-end gap-1">
+                          <button type="button" title="View details" aria-label={`View details for ${nameFor(member)}`} aria-haspopup="dialog"
+                            onClick={() => { setSelectedMember(member); details.current.showModal(); }}
+                            className="rounded-lg bg-indigo-50 p-2 text-indigo-700 hover:bg-indigo-100">
+                            <Icon><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" /><circle cx="12" cy="12" r="3" /></Icon>
+                          </button>
+                          {member.can_change_role && member.role === "admin" &&
+                            <button title="Manage permissions" aria-label={`Manage permissions for ${nameFor(member)}`} className="rounded-lg p-2 text-slate-500 hover:bg-violet-50 hover:text-violet-700" onClick={() => setEditingAdmin(member)}>
+                              <Icon><path d="M12 2 4 5v6q0 7 8 11 8-4 8-11V5zM9 12l2 2 4-4" /></Icon>
+                            </button>}
+                          {member.can_remove && <button type="button" disabled={savingMembershipId === member.membership_id}
+                            title={member.status === "active" ? "Remove member" : "Revoke invitation"}
+                            aria-label={`${member.status === "active" ? "Remove member" : "Revoke invitation for"} ${nameFor(member)}`}
+                            onClick={() => removeMember(member)} className="rounded-lg p-2 text-slate-500 hover:bg-rose-50 hover:text-rose-600 disabled:opacity-50">
+                            <Icon><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7" /></Icon>
+                          </button>}
+                        </div>
                       </td>
                     </tr>
                   ))}
-                  {!isLoading && filteredMembers.length === 0 && <tr><td colSpan="6" className="px-3 py-12 text-center text-sm text-slate-500">{search ? "No matching members." : "No members to show yet."}</td></tr>}
+                  {!isLoading && !filteredMembers.length && <tr><td colSpan="5" className="py-12 text-center text-slate-500">{search ? "No matching members." : "No members to show yet."}</td></tr>}
                 </tbody>
               </table>
             </div>
+            <dialog ref={details} aria-labelledby="member-title" className="m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl p-6 shadow-xl backdrop:bg-slate-950/40">
+              <form method="dialog">
+                <div className="mb-5 flex items-center justify-between">
+                  <h2 id="member-title" className="text-lg font-bold">Member details</h2>
+                  <button aria-label="Close member details" className="rounded-lg p-2 hover:bg-slate-100"><Icon><path d="M6 6l12 12M18 6 6 18" /></Icon></button>
+                </div>
+                {selectedMember && <>
+                  <MemberIdentity member={selectedMember} />
+                  <dl className="mt-5 grid grid-cols-[auto_1fr] items-center gap-4 border-t border-slate-100 pt-5 text-sm text-slate-500">
+                    <dt>Organization</dt><dd className="break-words font-semibold text-slate-900">{organization.name}</dd>
+                    <dt>Role</dt><dd><RoleBadge role={selectedMember.role} /></dd>
+                    <dt>Status</dt><dd><StatusBadge status={selectedMember.status} /></dd>
+                    {selectedMember.status === "active" ? <><dt>Joined on</dt><dd>{formatDate(selectedMember.joined_at)}</dd></>
+                      : <><dt>Invitation expires</dt><dd>{formatDate(selectedMember.invitation_expires_at)}</dd></>}
+                  </dl>
+                </>}
+              </form>
+            </dialog>
           </section>
 
-          {canInvite && <div className="space-y-5">
+          {canInvite && <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
             <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
               <div className="flex items-center justify-between gap-3">
                 <h2 className="flex items-center gap-2 text-sm font-bold text-slate-900"><Icon className="h-4 w-4 text-indigo-600"><path d="M4 5h16v15H4zM8 3v4m8-4v4M4 10h16" /></Icon>Pending invitations</h2>
@@ -279,7 +348,7 @@ const OrganizationDashboard = ({ organization, selectedTab, onSelectTab, search,
               </div>
               {pendingInvitations.length ? (
                 <ul className="mt-4 divide-y divide-slate-100">
-                  {pendingInvitations.slice(0, 3).map((member) => <li key={member.membership_id} className="flex items-center gap-3 py-3"><span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-indigo-50 text-[11px] font-bold text-indigo-700">{initials(member.first_name, member.last_name, member.email)}</span><span className="min-w-0 flex-1"><span className="block truncate text-xs font-semibold text-slate-800">{nameFor(member)}</span><span className="block truncate text-[11px] text-slate-400">{member.email}</span></span><span className="shrink-0 text-[10px] text-amber-700">{expiryCopy(member)}</span><button type="button" onClick={() => resendInvitation(member)} disabled={!canInvite || savingMembershipId === member.membership_id} className="shrink-0 text-[11px] font-semibold text-indigo-600 hover:underline disabled:text-slate-300">Resend</button></li>)}
+                  {pendingInvitations.slice(0, 3).map((member) => <li key={member.membership_id} className="flex flex-wrap items-center gap-3 py-3"><span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-indigo-50 text-[11px] font-bold text-indigo-700">{initials(member.first_name, member.last_name, member.email)}</span><span className="min-w-28 flex-1"><span className="block truncate text-xs font-semibold text-slate-800">{nameFor(member)}</span><span className="block truncate text-[11px] text-slate-400">{member.email}</span></span><span className="shrink-0 text-[10px] text-amber-700">{expiryCopy(member)}</span><button type="button" onClick={() => resendInvitation(member)} disabled={!canInvite || savingMembershipId === member.membership_id} className="shrink-0 text-[11px] font-semibold text-indigo-600 hover:underline disabled:text-slate-300">Resend</button></li>)}
                 </ul>
               ) : <p className="mt-4 rounded-xl bg-slate-50 px-3 py-4 text-xs leading-5 text-slate-500">No pending invitations. Invite a teammate to get started.</p>}
             </section>
