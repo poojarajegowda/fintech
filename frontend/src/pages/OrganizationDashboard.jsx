@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { useEffect, useMemo, useState } from "react";
 import axiosInstance from "../api/axiosInstance.js";
 import FeedbackToast from "../components/FeedbackToast.jsx";
@@ -44,6 +45,7 @@ const StatusBadge = ({ status }) => (
 );
 
 const OrganizationDashboard = ({ organization, organizations, onSelectOrganization, selectedTab, onSelectTab, search, onSearchChange, user }) => {
+  const personal = Boolean(organization.is_personal);
   const [members, setMembers] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isInviteOpen, setIsInviteOpen] = useState(false);
@@ -69,6 +71,7 @@ const OrganizationDashboard = ({ organization, organizations, onSelectOrganizati
   };
 
   useEffect(() => {
+    if (personal) return;
     let active = true;
     axiosInstance.get(`/organizations/${organization.id}/members`)
       .then(({ data }) => {
@@ -81,7 +84,7 @@ const OrganizationDashboard = ({ organization, organizations, onSelectOrganizati
         if (active) setIsLoading(false);
       });
     return () => { active = false; };
-  }, [organization.id]);
+  }, [organization.id, personal]);
 
   useEffect(() => {
     if (!isInviteOpen) return undefined;
@@ -94,7 +97,7 @@ const OrganizationDashboard = ({ organization, organizations, onSelectOrganizati
 
   const activeMembers = members.filter((member) => member.status === "active");
   const pendingInvitations = members.filter((member) => member.status === "pending" || member.status === "expired");
-  const canInvite = ["owner", "admin"].includes(organization?.role);
+  const canInvite = !personal && ["owner", "admin"].includes(organization?.role);
   const filteredMembers = useMemo(() => {
     const query = search.trim().toLowerCase();
     if (!query) return members;
@@ -191,27 +194,33 @@ const OrganizationDashboard = ({ organization, organizations, onSelectOrganizati
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               {organizations.length > 1 ? (
-                <select aria-label="Select organization" value={organization.id} onChange={(event) => onSelectOrganization(event.target.value)} className="max-w-full rounded-lg border-0 bg-transparent p-0 pr-7 text-xl font-bold tracking-tight text-slate-950 focus:ring-2 focus:ring-indigo-500 sm:text-2xl">
+                <select aria-label="Select workspace" value={organization.id} onChange={(event) => onSelectOrganization(event.target.value)} className="max-w-full rounded-lg border-0 bg-transparent p-0 pr-7 text-xl font-bold tracking-tight text-slate-950 focus:ring-2 focus:ring-indigo-500 sm:text-2xl">
                   {organizations.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
                 </select>
               ) : <h1 className="truncate text-xl font-bold tracking-tight text-slate-950 sm:text-2xl">{organization.name}</h1>}
-              <RoleBadge role={organization.role} />
+              {!personal && <RoleBadge role={organization.role} />}
             </div>
-            <p className="mt-1 text-sm text-slate-500">Your firm workspace and team.</p>
+            <p className="mt-1 text-sm text-slate-500">{personal ? "Only you can access this workspace." : "Your firm workspace and team."}</p>
             <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs font-medium text-slate-500">
-              <span className="inline-flex items-center gap-1.5"><Icon className="h-4 w-4"><circle cx="9" cy="8" r="3" /><path d="M3.5 20a5.5 5.5 0 0 1 11 0M16 11a3 3 0 1 0-1.3-5.7M17 15a5 5 0 0 1 3.5 4.8" /></Icon>{activeMembers.length} {activeMembers.length === 1 ? "Member" : "Members"}</span>
+              {!personal && <span className="inline-flex items-center gap-1.5"><Icon className="h-4 w-4"><circle cx="9" cy="8" r="3" /><path d="M3.5 20a5.5 5.5 0 0 1 11 0M16 11a3 3 0 1 0-1.3-5.7M17 15a5 5 0 0 1 3.5 4.8" /></Icon>{activeMembers.length} {activeMembers.length === 1 ? "Member" : "Members"}</span>}
               <span className="inline-flex items-center gap-1.5"><Icon className="h-4 w-4"><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M16 3v4M8 3v4M3 10h18" /></Icon>Created on {createdAt}</span>
             </div>
           </div>
         </div>
-        <button type="button" onClick={() => setIsSettingsOpen(true)} className="inline-flex w-fit items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600">
+        {personal ? (
+          <Link to={`/organizations?organization=${organization.id}&create=1`} className="w-fit rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-indigo-700 shadow-sm hover:bg-indigo-50">Create an organization</Link>
+        ) : <button type="button" onClick={() => setIsSettingsOpen(true)} className="inline-flex w-fit items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600">
           <Icon className="h-4 w-4"><circle cx="12" cy="12" r="3" /><path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.6a8 8 0 0 1-1.7 1l-.3 1.8h-2.8l-.3-1.8a8 8 0 0 1-1.7-1l-1.7.6-1.4-2.4 1.4-1.1a7 7 0 0 1 0-2l-1.4-1.1 1.4-2.4 1.7.6a8 8 0 0 1 1.7-1l.3-1.8h2.8l.3 1.8a8 8 0 0 1 1.7 1l1.7-.6 1.4 2.4-1.4 1.1a7 7 0 0 1 0 2Z" /></Icon>
           Organization settings
-        </button>
+        </button>}
       </div>
 
-      <div className="mt-5 flex gap-6 border-b border-slate-200" role="tablist" aria-label="Organization sections">
-        {[{ id: "members", label: "Members" }, { id: "invitations", label: "Invitations", count: pendingInvitations.length }, { id: "overview", label: "Overview" }].map((tab) => (
+      <div className="mt-5 flex gap-6 border-b border-slate-200" role="tablist" aria-label="Workspace sections">
+        {[
+          { id: "overview", label: "Overview" },
+          ...(!personal ? [{ id: "members", label: "Members" }] : []),
+          ...(canInvite ? [{ id: "invitations", label: "Invitations", count: pendingInvitations.length }] : []),
+        ].map((tab) => (
           <button key={tab.id} type="button" role="tab" aria-selected={selectedTab === tab.id} onClick={() => onSelectTab(tab.id)} className={`relative -mb-px flex items-center gap-2 border-b-2 px-1 pb-3 text-sm font-semibold transition ${selectedTab === tab.id ? "border-indigo-600 text-indigo-700" : "border-transparent text-slate-500 hover:text-slate-800"}`}>
             {tab.label}{tab.count > 0 && <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] text-slate-600">{tab.count}</span>}
           </button>
@@ -290,6 +299,25 @@ const OrganizationDashboard = ({ organization, organizations, onSelectOrganizati
       )}
 
       {selectedTab === "overview" && (
+        <div className="mt-6 grid gap-4 md:grid-cols-3">
+          {[
+            ["clients", "Clients", "View client profiles and contact details", "M15 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM3 21a8 7 0 0 1 16 0"],
+            ["cases", "Cases", "Track case stages and hearings", "M3 7h18v14H3zM8 7V4h8v3M3 12h18"],
+            ["tasks", "Tasks", "Review work and upcoming deadlines", "M4 5h14v16H4zM8 12l3 3 9-10"],
+          ].map(([path, title, description, icon]) => (
+            <Link key={path} to={`/${path}?organization=${organization.id}`} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-indigo-400 hover:shadow-md">
+              <span className="flex items-center justify-between text-indigo-600">
+                <span className="rounded-xl bg-indigo-50 p-3"><Icon><path d={icon} /></Icon></span>
+                <span aria-hidden="true">→</span>
+              </span>
+              <span className="mt-4 block font-bold text-slate-950">{title}</span>
+              <span className="mt-1 block text-sm text-slate-500">{description}</span>
+            </Link>
+          ))}
+        </div>
+      )}
+
+      {!personal && selectedTab === "overview" && (
         <div className="mt-6 grid gap-5 md:grid-cols-3">
           <MetricCard icon={<Icon><circle cx="9" cy="8" r="3" /><path d="M3.5 20a5.5 5.5 0 0 1 11 0" /></Icon>} label="Active members" value={activeMembers.length} hint="People with access to this organization" />
           <MetricCard icon={<Icon><path d="M4 5h16v15H4zM8 3v4m8-4v4M4 10h16" /></Icon>} label="Pending invitations" value={pendingInvitations.length} hint="Invites waiting to be accepted" />

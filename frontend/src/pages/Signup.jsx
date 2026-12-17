@@ -40,13 +40,13 @@ const Signup = () => {
     setIsSubmitting(true);
 
     try {
-      const result = await axiosInstance.post("/auth/signup", {
+      await axiosInstance.post("/auth/signup", {
         ...formData,
         ...(invitationToken ? { invitation_token: invitationToken } : {}),
       });
       setMessage(invitationToken
         ? "Account created. Verify your email, then sign in to accept your invitation."
-        : result.data?.message || "Please check your email to continue.");
+        : "Verify your email, then sign in to choose a workspace or join your team.");
     } catch (err) {
       setError(
         err.response?.data?.message ||
@@ -57,6 +57,22 @@ const Signup = () => {
       setIsSubmitting(false);
     }
   };
+
+  if (message) {
+    const params = new URLSearchParams({ email: formData.email });
+    if (invitationToken) params.set("returnTo", `/accept-invitation?token=${invitationToken}`);
+    return (
+      <main className="grid min-h-screen place-items-center bg-slate-50 p-5">
+        <section className="w-full max-w-lg rounded-3xl border border-slate-200 bg-white p-8 text-center shadow-lg">
+          <FirmoraLogo />
+          <h1 className="mt-8 text-3xl font-bold text-slate-950">Check your inbox</h1>
+          <p className="mt-4 break-words text-slate-700">We sent a verification link to <strong>{formData.email}</strong>.</p>
+          <p className="mt-3 text-sm leading-6 text-slate-600">{message}</p>
+          <Link className="mt-7 inline-block font-semibold text-indigo-600" to={`/login?${params}`}>Already verified? Sign in →</Link>
+        </section>
+      </main>
+    );
+  }
 
   return (
     <main className="min-h-screen bg-slate-50 px-4 py-8 sm:px-6 lg:px-8">
@@ -139,7 +155,6 @@ const Signup = () => {
           </section>
         </div>
       </div>
-      <FeedbackToast message={message} type="success" onDismiss={() => setMessage("")} />
       <FeedbackToast message={error} type="error" onDismiss={() => setError("")} />
     </main>
   );

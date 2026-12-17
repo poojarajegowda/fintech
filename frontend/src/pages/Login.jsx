@@ -35,7 +35,7 @@ const Login = () => {
       await axiosInstance.post("/auth/login", formData);
       const returnTo = new URLSearchParams(location.search).get("returnTo");
       const safeReturnTo =
-        returnTo?.startsWith("/") && !returnTo.startsWith("//")
+        /^\/accept-invitation\?token=[a-f0-9]{64}$/i.test(returnTo)
           ? returnTo
           : "/home";
       navigate(safeReturnTo, { replace: true });

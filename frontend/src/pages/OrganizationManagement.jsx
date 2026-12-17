@@ -1,9 +1,10 @@
 import FirmoraLogo from "../components/FirmoraLogo.jsx";
 import NotificationBell from "../components/NotificationBell.jsx";
 import { useEffect, useState } from "react";
-import { Link, NavLink, useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, NavLink, useLocation, useNavigate, useOutletContext, useSearchParams } from "react-router-dom";
 import axiosInstance from "../api/axiosInstance.js";
 import FeedbackToast from "../components/FeedbackToast.jsx";
+import { PendingInvitations } from "./WorkspaceSetup.jsx";
 import OrganizationDashboard from "./OrganizationDashboard.jsx";
 
 const inputClass = "mt-2 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10";
@@ -48,10 +49,10 @@ const Benefit = ({ icon, title, description }) => (
 
 const OrganizationManagement = () => {
   const [organizations, setOrganizations] = useState([]);
-  const [selectedOrganizationId, setSelectedOrganizationId] = useState("");
+  const { invitations, onJoined } = useOutletContext();
   const [organizationName, setOrganizationName] = useState("");
   const [dashboardSearch, setDashboardSearch] = useState("");
-  const [dashboardTab, setDashboardTab] = useState("members");
+  const [dashboardTab, setDashboardTab] = useState("overview");
   const [user, setUser] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isCreating, setIsCreating] = useState(false);
@@ -70,10 +71,7 @@ const OrganizationManagement = () => {
       .then((userResponse) => axiosInstance.get("/organizations").then((organizationResponse) => ({ userResponse, organizationResponse })))
       .then(({ organizationResponse, userResponse }) => {
         if (!active) return;
-        const rows = organizationResponse.data.data || [];
-        setOrganizations(rows);
-        const requestedOrganization = rows.find((organization) => String(organization.id) === requestedOrganizationId);
-        if (rows.length) setSelectedOrganizationId(String(requestedOrganization?.id || rows[0].id));
+        setOrganizations(organizationResponse.data.data || []);
         setUser(userResponse.data.data);
       })
       .catch((requestError) => {
@@ -89,7 +87,7 @@ const OrganizationManagement = () => {
       });
 
     return () => { active = false; };
-  }, [navigate, requestedOrganizationId]);
+  }, [navigate, invitations]);
 
   const handleCreateOrganization = async (event) => {
     event.preventDefault();
@@ -100,7 +98,7 @@ const OrganizationManagement = () => {
     try {
       const { data } = await axiosInstance.post("/organizations", { name: organizationName.trim() });
       setOrganizations((previous) => [...previous, data.data]);
-      setSelectedOrganizationId(String(data.data.id));
+      navigate(`/organizations?organization=${data.data.id}`, { replace: true });
       setOrganizationName("");
       setNotice("Your organization is ready.");
     } catch (requestError) {
@@ -122,23 +120,28 @@ const OrganizationManagement = () => {
     }
   };
 
-  const selectedOrganization = organizations.find((organization) => String(organization.id) === selectedOrganizationId);
+  const selectedOrganization = organizations.find((organization) => String(organization.id) === requestedOrganizationId) || organizations[0];
+  const dashboardUrl = selectedOrganization ? `/organizations?organization=${selectedOrganization.id}` : "/organizations";
+  const creating = !organizations.length || searchParams.get("create") === "1";
+  const personal = Boolean(selectedOrganization?.is_personal);
+  const team = !creating && !personal;
+  const selectWorkspace = id => {
+    setDashboardTab("overview");
+    setDashboardSearch("");
+    navigate(`/organizations?organization=${id}`);
+  };
 
   return (
     <div className="flex min-h-screen bg-[#f4f5ff] text-slate-900">
-      <aside className="sticky top-0 flex h-screen w-72px shrink-0 flex-col bg-[#111936] px-2 py-5 text-white sm:w-60 sm:px-4 lg:w-64 lg:px-5">
-        <Link to="/home" className="mb-10 flex items-center justify-center gap-3 rounded-xl px-1 py-1.5 sm:justify-start sm:px-2" aria-label="Firmora home">
+      <aside className="sticky top-0 flex h-screen w-[76px] shrink-0 flex-col bg-[#111936] px-2 py-5 text-white sm:w-60 sm:px-4 lg:w-64 lg:px-5">
+        <Link to={dashboardUrl} onClick={() => setDashboardTab("overview")} className="mb-10 flex items-center justify-center gap-3 rounded-xl px-1 py-1.5 sm:justify-start sm:px-2" aria-label="Firmora home">
           <FirmoraLogo dark />
         </Link>
 
         <nav aria-label="Main navigation" className="space-y-2">
-          <NavLink to="/home" className={({ isActive }) => `flex items-center justify-center gap-3 rounded-xl px-3 py-3 text-sm font-medium transition sm:justify-start ${isActive ? "bg-indigo-500 text-white shadow-lg shadow-indigo-950/20" : "text-slate-300 hover:bg-white/10 hover:text-white"}`}>
-            <Icon><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-6v-7h-4v7H4a1 1 0 0 1-1-1V10Z" /></Icon>
-            <span className="hidden sm:inline">Home</span>
-          </NavLink>
-          <NavLink to="/organizations" className={({ isActive }) => `flex items-center justify-center gap-3 rounded-xl px-3 py-3 text-sm font-medium transition sm:justify-start ${isActive ? "bg-indigo-500 text-white shadow-lg shadow-indigo-950/20" : "text-slate-300 hover:bg-white/10 hover:text-white"}`}>
-            <Icon><path d="M3 21h18M5 21V7l7-4 7 4v14M9 10h.01M9 14h.01M9 18h.01M15 10h.01M15 14h.01M15 18h.01" /></Icon>
-            <span className="hidden sm:inline">Organizations</span>
+          <NavLink to={dashboardUrl} aria-label="Dashboard" onClick={() => setDashboardTab("overview")} className="flex items-center justify-center gap-3 rounded-xl bg-indigo-500 px-3 py-3 text-sm font-semibold text-white sm:justify-start">
+            <Icon><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-6v-7H9v7H5a1 1 0 0 1-1-1V10Z" /></Icon>
+            <span className="hidden sm:inline">Dashboard</span>
           </NavLink>
           <NavLink to={selectedOrganization ? `/clients?organization=${selectedOrganization.id}` : "/clients"} className={({ isActive }) => `flex items-center justify-center gap-3 rounded-xl px-3 py-3 text-sm font-medium transition sm:justify-start ${isActive ? "bg-indigo-500 text-white shadow-lg shadow-indigo-950/20" : "text-slate-300 hover:bg-white/10 hover:text-white"}`}>
             <Icon><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M20 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" /></Icon>
@@ -158,31 +161,31 @@ const OrganizationManagement = () => {
           </button>
         </nav>
 
-        <div className="mt-auto hidden rounded-2xl border border-white/10 bg-white/0.06 p-4 sm:block">
+        {team && <div className="mt-auto hidden rounded-2xl border border-white/10 bg-white/0.06 p-4 sm:block">
           <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-400/20 text-indigo-200">
             <Icon><path d="M12 3v3m0 12v3m9-9h-3M6 12H3m15.4 6.4-2.1-2.1M7.7 7.7 5.6 5.6m12.8 0-2.1 2.1M7.7 16.3l-2.1 2.1" /><circle cx="12" cy="12" r="4" /></Icon>
           </span>
           <p className="mt-4 text-sm font-semibold">Grow together</p>
           <p className="mt-1 text-xs leading-5 text-slate-400">Bring your firm’s work into one shared workspace.</p>
-        </div>
+        </div>}
       </aside>
 
       <main className="relative min-h-screen min-w-0 flex-1 overflow-y-auto">
         <div aria-hidden="true" className="pointer-events-none absolute -right-20 top-24 h-64 w-64 rounded-full bg-white/80 blur-2xl" />
         <div aria-hidden="true" className="pointer-events-none absolute -bottom-28 left-1/4 h-72 w-72 rounded-full bg-[#e6e9ff] blur-2xl" />
 
-        <header className="relative flex h-76px items-center justify-between gap-4 border-b border-indigo-100/70 px-5 sm:px-8 lg:px-10">
+        <header className="relative flex h-[76px] items-center justify-between gap-4 border-b border-indigo-100/70 px-5 sm:px-8 lg:px-10">
           <div>
-            <p className="text-xs font-medium text-slate-400">Firm workspace</p>
-            <p className="mt-1 text-sm font-semibold text-slate-700">{organizations.length ? "Organization dashboard" : "Organization setup"}</p>
+            <p className="text-xs font-medium text-slate-400">Firmora</p>
+            <p className="mt-1 text-sm font-semibold text-slate-700">{!isLoading && creating ? "Organization setup" : "Dashboard"}</p>
           </div>
-          {organizations.length > 0 && <label className="relative hidden min-w-0 max-w-sm flex-1 md:block"><span className="sr-only">Search organization members</span><Icon className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 4 4" /></Icon><input type="search" value={dashboardSearch} onChange={(event) => setDashboardSearch(event.target.value)} placeholder="Search..." className="w-full rounded-lg border border-slate-200 bg-white py-2 pl-9 pr-3 text-sm outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10" /></label>}
+          {team && dashboardTab === "members" && <label className="relative hidden min-w-0 max-w-sm flex-1 md:block"><span className="sr-only">Search organization members</span><Icon className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 4 4" /></Icon><input type="search" value={dashboardSearch} onChange={(event) => setDashboardSearch(event.target.value)} placeholder="Search..." className="w-full rounded-lg border border-slate-200 bg-white py-2 pl-9 pr-3 text-sm outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10" /></label>}
           <div className="flex items-center gap-3">
             <NotificationBell organizationId={selectedOrganization?.id} />
-            {organizations.length > 0 && <button type="button" onClick={() => setDashboardTab("invitations")} aria-label="View invitations" className="relative rounded-lg p-2 text-slate-500 hover:bg-white hover:text-indigo-600"><Icon><path d="M3 6h18v12H3zM3 7l9 7 9-7" /></Icon></button>}
+            {team && ["owner", "admin"].includes(selectedOrganization.role) && <button type="button" onClick={() => setDashboardTab("invitations")} aria-label="View invitations" className="relative rounded-lg p-2 text-slate-500 hover:bg-white hover:text-indigo-600"><Icon><path d="M3 6h18v12H3zM3 7l9 7 9-7" /></Icon></button>}
             <span className="hidden text-right sm:block">
               <span className="block text-sm font-semibold text-slate-700">{user?.full_name || user?.first_name || "Your account"}</span>
-              <span className="block text-xs capitalize text-slate-400">{selectedOrganization?.role || "Firm owner"}</span>
+              <span className="block text-xs capitalize text-slate-400">{personal ? "Personal" : selectedOrganization?.role || "Firm owner"}</span>
             </span>
             <span className="flex h-10 w-10 items-center justify-center rounded-full bg-indigo-100 text-sm font-bold text-indigo-700" aria-hidden="true">
               {(user?.first_name || "U").slice(0, 1).toUpperCase()}
@@ -190,18 +193,19 @@ const OrganizationManagement = () => {
           </div>
         </header>
 
-        <div className={`relative mx-auto min-h-[calc(100vh-76px)] ${organizations.length ? "max-w-1500px px-0 py-4" : "flex max-w-5xl items-center justify-center px-4 py-8 sm:px-8 lg:px-10"}`}>
+        <div className={`relative mx-auto min-h-[calc(100vh-76px)] ${!creating ? "max-w-[1500px] px-0 py-4" : "flex max-w-5xl flex-col gap-5 items-center justify-center px-4 py-8 sm:px-8 lg:px-10"}`}>
           {error && <FeedbackToast message={error} type="error" onDismiss={() => setError("")} />}
           {notice && <FeedbackToast message={notice} type="success" onDismiss={() => setNotice("")} />}
 
+          {!isLoading && <PendingInvitations invitations={invitations} onJoined={onJoined} />}
           {isLoading ? (
-            <section className="w-full max-w-xl rounded-2xl border border-white bg-white/90 p-8 text-center text-sm text-slate-500 shadow-xl shadow-indigo-900/5">Loading your organization…</section>
-          ) : organizations.length === 0 ? (
+            <section className="w-full max-w-xl rounded-2xl border border-white bg-white/90 p-8 text-center text-sm text-slate-500 shadow-xl shadow-indigo-900/5">Loading your workspace…</section>
+          ) : creating ? (
             <section className="w-full max-w-xl rounded-2xl border border-white bg-white/95 px-6 py-7 shadow-xl shadow-indigo-900/5 sm:px-10 sm:py-8">
               <CreateOrganizationIllustration />
               <div className="mx-auto mt-2 max-w-sm text-center">
                 <h1 className="text-2xl font-semibold tracking-tight text-slate-950 sm:text-[28px]">Create your organization</h1>
-                <p className="mt-2 text-sm leading-6 text-slate-500">Start a new workspace to collaborate with your team, manage projects, and grow together.</p>
+                <p className="mt-2 text-sm leading-6 text-slate-500">Create a shared workspace for your firm’s clients, cases and deadlines.</p>
               </div>
 
               <form onSubmit={handleCreateOrganization} className="mx-auto mt-6 max-w-sm">
@@ -238,7 +242,7 @@ const OrganizationManagement = () => {
                   {!isCreating && <span aria-hidden="true">→</span>}
                 </button>
                 <div className="my-4 flex items-center gap-3 text-xs text-slate-300"><span className="h-px flex-1 bg-slate-200" />or<span className="h-px flex-1 bg-slate-200" /></div>
-                <Link to="/home" className="block rounded-lg py-1 text-center text-xs font-semibold text-indigo-600 underline-offset-4 hover:underline">Skip for now</Link>
+                <Link to={selectedOrganization ? dashboardUrl : "/login"} className="block rounded-lg py-1 text-center text-xs font-semibold text-indigo-600 underline-offset-4 hover:underline">{organizations.length ? "Back to dashboard" : "Back to sign in"}</Link>
               </form>
             </section>
           ) : selectedOrganization ? (
@@ -246,8 +250,8 @@ const OrganizationManagement = () => {
               key={selectedOrganization.id}
               organization={selectedOrganization}
               organizations={organizations}
-              onSelectOrganization={setSelectedOrganizationId}
-              selectedTab={dashboardTab}
+              onSelectOrganization={selectWorkspace}
+              selectedTab={personal || (dashboardTab === "invitations" && selectedOrganization.role === "member") ? "overview" : dashboardTab}
               onSelectTab={setDashboardTab}
               search={dashboardSearch}
               onSearchChange={setDashboardSearch}
