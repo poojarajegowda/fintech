@@ -286,12 +286,19 @@ const OrganizationDashboard = ({ organization, selectedTab, onSelectTab, search,
                       </td>
                       <td className="sm:px-3">
                         {member.role === "owner" || !member.can_change_role ? <RoleBadge role={member.role} /> :
-                          <select aria-label={`Role for ${nameFor(member)}`} value={member.role} disabled={savingMembershipId === member.membership_id}
-                            onChange={event => updateRole(member, event.target.value)}
-                            className={`rounded-lg border border-current/10 px-2 py-1.5 text-xs font-semibold capitalize focus:ring-2 focus:ring-indigo-400 disabled:opacity-60 ${roleTone[member.role]}`}>
-                            <option value="member">Member</option>
-                            <option value="admin">Admin</option>
-                          </select>}
+                          <div className={`relative inline-flex items-center rounded-full ${roleTone[member.role]}`}>
+                            <Icon className="pointer-events-none absolute left-2 size-4 sm:left-3">
+                              {member.role === "admin" ? <path d="M12 2 4 5v6q0 7 8 11 8-4 8-11V5zM9 12l2 2 4-4" /> :
+                                <><circle cx="12" cy="8" r="4" /><path d="M4 21a8 7 0 0 1 16 0" /></>}
+                            </Icon>
+                            <select aria-label={`Role for ${nameFor(member)}`} value={member.role} disabled={savingMembershipId === member.membership_id}
+                              onChange={event => updateRole(member, event.target.value)}
+                              className="member-role h-9 w-25 sm:w-30 cursor-pointer appearance-none rounded-full border border-current/15 bg-transparent pr-5 pl-7 sm:pr-7 sm:pl-9 text-xs font-semibold transition hover:border-current/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500 disabled:cursor-wait disabled:opacity-60">
+                              <option value="member">Member</option>
+                              <option value="admin">Admin</option>
+                            </select>
+                            <Icon className="pointer-events-none absolute right-1 size-4 transition-transform sm:right-2.5"><path d="m6 9 6 6 6-6" /></Icon>
+                          </div>}
                       </td>
                       <td className="hidden px-3 py-4 md:table-cell"><StatusBadge status={member.status} /></td>
                       <td className="hidden px-3 py-4 text-slate-600 lg:table-cell">{member.status === "active" ? formatDate(member.joined_at) : "—"}</td>
