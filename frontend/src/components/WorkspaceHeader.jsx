@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import NotificationBell from "./NotificationBell.jsx";
 import { PendingInvitations } from "../pages/WorkspaceSetup.jsx";
-import { billing } from "../workspaceAccess.js";
+import { billing, can } from "../workspaceAccess.js";
 import api from "../api/axiosInstance.js";
 
 const icons = {
@@ -186,6 +186,8 @@ function WorkspaceSearch({ organization }) {
 
 export default function WorkspaceHeader({ organization, organizations, invitations, onJoined, user, logout }) {
   const { open, setOpen, container } = useDropdown();
+  const settings = useRef(null);
+  const showSettings = organization && !organization.is_personal && can(organization, "settings");
   const [help, setHelp] = useState(false);
   const name = user.full_name || user.first_name || user.email;
   const initials = name.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join("").toUpperCase();
@@ -208,10 +210,31 @@ export default function WorkspaceHeader({ organization, organizations, invitatio
         {help ? <p className="p-1 leading-6">Switch workspaces to the left of search. Press ⌘ K or Ctrl K to search your current workspace.</p> : <>
           <p className="break-words px-3 pt-1 font-semibold">{name}</p>
           <p className="mb-2 break-all border-b border-slate-100 px-3 pb-3 text-xs text-slate-500">{user.email}</p>
+          {showSettings && <button className={action} onClick={() => {
+            setOpen(false);
+            settings.current.showModal();
+          }}>Organization settings</button>}
           {organization && <Link className={action} to={`/notification-preferences?organization=${organization.id}`} onClick={() => setOpen(false)}>Notification preferences</Link>}
           <button className={action} onClick={logout}>Log out</button>
         </>}
       </div>}
     </div>
+    {showSettings && <dialog key={organization.id} ref={settings} aria-labelledby="organization-settings-title"
+      className="m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl bg-white p-6 text-slate-900 shadow-2xl backdrop:bg-slate-950/40">
+      <form method="dialog">
+        <div className="flex items-center justify-between">
+          <h2 id="organization-settings-title" className="text-xl font-bold">Organization settings</h2>
+          <button aria-label="Close settings" className="rounded-lg p-2 text-xl text-slate-500 hover:bg-slate-100">×</button>
+        </div>
+        <dl className="mt-6 space-y-4 text-sm">
+          <div><dt className="text-slate-500">Organization name</dt><dd className="mt-1 break-words font-semibold">{organization.name}</dd></div>
+          <div><dt className="text-slate-500">Your role</dt><dd className="mt-1 font-semibold capitalize">{organization.role}</dd></div>
+          <div><dt className="text-slate-500">Created</dt><dd className="mt-1 font-semibold">
+            {organization.created_at ? new Date(organization.created_at).toLocaleDateString(undefined, { dateStyle: "medium" }) : "—"}
+          </dd></div>
+        </dl>
+        <button className="mt-7 w-full rounded-xl bg-indigo-600 px-4 py-3 text-sm font-semibold text-white hover:bg-indigo-700">Done</button>
+      </form>
+    </dialog>}
   </header>;
 }

@@ -1,5 +1,4 @@
 import DashboardOverview from "../components/DashboardOverview.jsx";
-import { can } from "../workspaceAccess.js";
 import { useEffect, useMemo, useState } from "react";
 import axiosInstance from "../api/axiosInstance.js";
 import FeedbackToast from "../components/FeedbackToast.jsx";
@@ -51,7 +50,6 @@ const OrganizationDashboard = ({ organization, selectedTab, onSelectTab, search,
   const [members, setMembers] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isInviteOpen, setIsInviteOpen] = useState(false);
-  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [activeMenuId, setActiveMenuId] = useState(null);
   const [isSendingInvitation, setIsSendingInvitation] = useState(false);
   const [savingMembershipId, setSavingMembershipId] = useState(null);
@@ -191,7 +189,6 @@ const OrganizationDashboard = ({ organization, selectedTab, onSelectTab, search,
     if (!member.invitation_expires_at) return "Pending";
     return `Expires ${formatDate(member.invitation_expires_at)}`;
   };
-  const createdAt = formatDate(organization?.created_at);
   const ownerName = user?.full_name || [user?.first_name, user?.last_name].filter(Boolean).join(" ") || "Organization owner";
   const now = new Date();
   const hour = now.getHours();
@@ -219,13 +216,7 @@ const OrganizationDashboard = ({ organization, selectedTab, onSelectTab, search,
       </div>
 
       {!personal && <div className="mb-5 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200">
-        <div className="order-2 mb-1 flex flex-wrap items-center gap-2">
-          {!personal && organization.role !== "owner" && <button className="rounded-lg px-3 py-2 text-sm font-semibold text-rose-700 hover:bg-rose-50" onClick={leave}>Leave organization</button>}
-          {!personal && can(organization, "settings") && <button type="button" onClick={() => setIsSettingsOpen(true)} className="inline-flex w-fit items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600">
-          <Icon className="h-4 w-4"><circle cx="12" cy="12" r="3" /><path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.6a8 8 0 0 1-1.7 1l-.3 1.8h-2.8l-.3-1.8a8 8 0 0 1-1.7-1l-1.7.6-1.4-2.4 1.4-1.1a7 7 0 0 1 0-2l-1.4-1.1 1.4-2.4 1.7.6a8 8 0 0 1 1.7-1l.3-1.8h2.8l.3 1.8a8 8 0 0 1 1.7 1l1.7-.6 1.4 2.4-1.4 1.1a7 7 0 0 1 0 2Z" /></Icon>
-          Organization settings
-        </button>}
-        </div>
+        {organization.role !== "owner" && <button className="order-2 mb-1 rounded-lg px-3 py-2 text-sm font-semibold text-rose-700 hover:bg-rose-50" onClick={leave}>Leave organization</button>}
         <div className="flex gap-4 overflow-x-auto" role="tablist" aria-label="Workspace sections">
         {[
           { id: "overview", label: "Overview" },
@@ -330,7 +321,6 @@ const OrganizationDashboard = ({ organization, selectedTab, onSelectTab, search,
           setNotice("Permissions updated.");
           loadMembers();
         }} />}
-      {isSettingsOpen && <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4"><section role="dialog" aria-modal="true" aria-labelledby="organization-settings-title" className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl"><div className="flex items-start justify-between"><div><p className="text-xs font-bold uppercase tracking-wider text-indigo-600">Organization</p><h2 id="organization-settings-title" className="mt-2 text-xl font-bold">Organization settings</h2></div><button type="button" aria-label="Close settings" onClick={() => setIsSettingsOpen(false)} className="rounded-lg p-2 text-slate-400 hover:bg-slate-100"><Icon><path d="m6 6 12 12M18 6 6 18" /></Icon></button></div><dl className="mt-6 space-y-4 text-sm"><div><dt className="text-slate-500">Organization name</dt><dd className="mt-1 font-semibold text-slate-900">{organization.name}</dd></div><div><dt className="text-slate-500">Your role</dt><dd className="mt-1"><RoleBadge role={organization.role} /></dd></div><div><dt className="text-slate-500">Created</dt><dd className="mt-1 font-semibold text-slate-900">{createdAt}</dd></div></dl><button type="button" onClick={() => setIsSettingsOpen(false)} className="mt-7 w-full rounded-xl bg-indigo-600 px-4 py-3 text-sm font-semibold text-white hover:bg-indigo-700">Done</button></section></div>}
     </div>
   );
 };
