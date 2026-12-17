@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useOutletContext } from "react-router-dom";
+import { Link, useOutletContext, useSearchParams } from "react-router-dom";
 import axiosInstance from "../api/axiosInstance.js";
 import SearchableSelect from "../components/SearchableSelect.jsx";
 import { caseRequestConfig } from "../utils/caseManagement.js";
@@ -33,13 +33,15 @@ export default function HearingsDashboard() {
   const [cases, setCases] = useState([]);
   const [timezone, setTimezone] = useState("Asia/Kolkata");
   const [search, setSearch] = useState("");
-  const [viewFilter, setViewFilter] = useState("");
+  const [params] = useSearchParams();
+  const view = params.get("view");
+  const [viewFilter, setViewFilter] = useState(["upcoming", "overdue"].includes(view) ? view : "");
   const [assignedTo, setAssignedTo] = useState("");
   const [status, setStatus] = useState("ALL");
   const [caseId, setCaseId] = useState("");
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
-  const [mode, setMode] = useState("calendar");
+  const [mode, setMode] = useState(viewFilter ? "list" : "calendar");
   const [calendarMode, setCalendarMode] = useState("month");
   const [calendarDate, setCalendarDate] = useState(() => new Date());
   const [selectedDate, setSelectedDate] = useState(() => localKey(new Date()));

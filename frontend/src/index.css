@@ -1,1 +1,40 @@
 @import "tailwindcss";
+/* Keep the platform picker on browsers without customizable selects. */
+@supports (appearance: base-select) {
+  .member-role,
+  .member-role::picker(select) {
+    appearance: base-select;
+  }
+
+  .member-role {
+    padding-block: 9px;
+  }
+
+  .member-role::picker-icon {
+    display: none;
+  }
+
+  .member-role:open + svg {
+    transform: rotate(180deg);
+  }
+
+  .member-role::picker(select) {
+    @apply my-1.5 min-w-40 rounded-xl border border-slate-200 bg-white p-1.5 shadow-lg;
+  }
+
+  .member-role option {
+    @apply flex cursor-pointer items-center justify-between rounded-lg px-3 py-2.5 text-sm font-medium text-slate-700;
+  }
+
+  .member-role option:checked {
+    @apply bg-indigo-50 font-semibold text-indigo-700;
+  }
+
+  .member-role option:is(:hover, :focus-visible) {
+    @apply bg-indigo-100;
+  }
+
+  .member-role option::checkmark {
+    order: 1;
+  }
+}

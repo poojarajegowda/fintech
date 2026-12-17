@@ -1,3 +1,4 @@
+import { dashboardOverview } from "../controllers/dashboardController.js";
 import { assignedCase, requireManager, requireAny } from "../middleware/workspaceAccess.js";
 import express from "express";
 import {
@@ -32,6 +33,7 @@ import { caseActivity } from "../controllers/notificationController.js";
 const caseRouter = express.Router();
 
 caseRouter.use(authMiddleware, requireClientOrganization);
+caseRouter.get("/overview", dashboardOverview);
 caseRouter.get("/my-assigned", listMyAssignedCases);
 caseRouter.get("/", listCases);
 caseRouter.post("/", requireManager, createCase);

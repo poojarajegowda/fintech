@@ -1,4 +1,3 @@
-import NotificationBell from "../components/NotificationBell.jsx";
 import { useState } from "react";
 import { Link, useLocation, useNavigate, useOutletContext, useSearchParams } from "react-router-dom";
 import axiosInstance from "../api/axiosInstance.js";
@@ -80,36 +79,10 @@ const OrganizationManagement = () => {
   const dashboardUrl = selectedOrganization ? `/organizations?organization=${selectedOrganization.id}` : "/organizations";
   const creating = !organizations.length || searchParams.get("create") === "1";
   const personal = Boolean(selectedOrganization?.is_personal);
-  const team = !creating && !personal;
-  const selectWorkspace = id => {
-    setDashboardTab("overview");
-    setDashboardSearch("");
-    navigate(`/organizations?organization=${id}`);
-  };
-
   return (
-    <div className="relative min-h-full overflow-clip bg-[#f4f5ff]">
+    <div className="relative min-h-[calc(100dvh-76px)] overflow-clip bg-[#f4f5ff]">
         <div aria-hidden="true" className="pointer-events-none absolute -right-20 top-24 h-64 w-64 rounded-full bg-white/80 blur-2xl" />
         <div aria-hidden="true" className="pointer-events-none absolute -bottom-28 left-1/4 h-72 w-72 rounded-full bg-[#e6e9ff] blur-2xl" />
-
-        <header className="relative flex h-[76px] items-center justify-between gap-4 border-b border-indigo-100/70 px-5 sm:px-8 lg:px-10">
-          <div>
-            <p className="text-xs font-medium text-slate-400">Firmora</p>
-            <p className="mt-1 text-sm font-semibold text-slate-700">{creating ? "Organization setup" : "Dashboard"}</p>
-          </div>
-          {team && dashboardTab === "members" && <label className="relative hidden min-w-0 max-w-sm flex-1 md:block"><span className="sr-only">Search organization members</span><Icon className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 4 4" /></Icon><input type="search" value={dashboardSearch} onChange={(event) => setDashboardSearch(event.target.value)} placeholder="Search..." className="w-full rounded-lg border border-slate-200 bg-white py-2 pl-9 pr-3 text-sm outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10" /></label>}
-          <div className="flex items-center gap-3">
-            <NotificationBell organizationId={selectedOrganization?.id} />
-            {team && ["owner", "admin"].includes(selectedOrganization.role) && <button type="button" onClick={() => setDashboardTab("invitations")} aria-label="View invitations" className="relative rounded-lg p-2 text-slate-500 hover:bg-white hover:text-indigo-600"><Icon><path d="M3 6h18v12H3zM3 7l9 7 9-7" /></Icon></button>}
-            <span className="hidden text-right sm:block">
-              <span className="block text-sm font-semibold text-slate-700">{user?.full_name || user?.first_name || "Your account"}</span>
-              <span className="block text-xs capitalize text-slate-400">{personal ? "Personal" : selectedOrganization?.role || "Firm owner"}</span>
-            </span>
-            <span className="flex h-10 w-10 items-center justify-center rounded-full bg-indigo-100 text-sm font-bold text-indigo-700" aria-hidden="true">
-              {(user?.first_name || "U").slice(0, 1).toUpperCase()}
-            </span>
-          </div>
-        </header>
 
         <div className={`relative mx-auto min-h-[calc(100vh-76px)] ${!creating ? "max-w-[1500px] px-0 py-4" : "flex max-w-5xl flex-col gap-5 items-center justify-center px-4 py-8 sm:px-8 lg:px-10"}`}>
           {error && <FeedbackToast message={error} type="error" onDismiss={() => setError("")} />}
@@ -165,8 +138,6 @@ const OrganizationManagement = () => {
             <OrganizationDashboard
               key={selectedOrganization.id}
               organization={selectedOrganization}
-              organizations={organizations}
-              onSelectOrganization={selectWorkspace}
               selectedTab={personal || (dashboardTab === "invitations" && selectedOrganization.role === "member") ? "overview" : dashboardTab}
               onSelectTab={setDashboardTab}
               search={dashboardSearch}

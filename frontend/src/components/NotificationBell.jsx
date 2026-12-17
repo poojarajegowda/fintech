@@ -13,10 +13,10 @@ export function NotificationItem({item,onOpen}) {
   </button>;
 }
 
-export default function NotificationBell({organizationId:org}) {
-  const [count,setCount]=useState(0),[open,setOpen]=useState(false),[items,setItems]=useState([]),[toast,setToast]=useState(null),[error,setError]=useState("");
+export default function NotificationBell({organizationId:org, count, setCount}) {
+  const [open,setOpen]=useState(false),[items,setItems]=useState([]),[toast,setToast]=useState(null),[error,setError]=useState("");
   const root=useRef(null),last=useRef(null),navigate=useNavigate();
-  const load=async()=>{const [a,b]=await Promise.all([api.get("/notifications",notificationConfig(org)),api.get("/notifications/unread-count",notificationConfig(org))]);setItems(a.data.data);setCount(b.data.count);return a.data.data;};
+  const load=async()=>{const {data}=await api.get("/notifications",notificationConfig(org));setItems(data.data);setCount(data.unread_count);};
   useEffect(()=>{
     if(!org)return;
     let active=true;
@@ -37,7 +37,7 @@ export default function NotificationBell({organizationId:org}) {
     });
     const onFocus=()=>void refresh();window.addEventListener("focus",onFocus);
     return()=>{active=false;socket.disconnect();window.removeEventListener("focus",onFocus);};
-  },[org]);
+  },[org,setCount]);
   useEffect(()=>{if(!toast)return;const timer=setTimeout(()=>setToast(null),6000);return()=>clearTimeout(timer);},[toast]);
   useEffect(()=>{if(!open)return;const close=e=>{if(!root.current?.contains(e.target))setOpen(false);};const key=e=>{if(e.key==="Escape")setOpen(false);};document.addEventListener("pointerdown",close);document.addEventListener("keydown",key);return()=>{document.removeEventListener("pointerdown",close);document.removeEventListener("keydown",key);};},[open]);
   const toggle=()=>{setOpen(!open);if(!open){setError("");void load().catch(()=>setError("Could not load notifications."));}};
@@ -45,11 +45,11 @@ export default function NotificationBell({organizationId:org}) {
   const openItem=async item=>{try{if(!item.is_read)await api.patch("/notifications/"+item.id+"/read",{},notificationConfig(org));setOpen(false);setToast(null);navigate(notificationTarget(item,org));}catch{setError("Could not open this notification.");}};
   if(!org)return null;
   return <div ref={root} className="relative">
-    <button type="button" aria-label={"Notifications, "+count+" unread"} aria-expanded={open} onClick={toggle} className="relative flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:text-indigo-700">
+    <button type="button" aria-label={"Notifications, "+count+" unread"} aria-expanded={open} onClick={toggle} className="relative flex size-9 items-center justify-center rounded-full text-slate-800 hover:bg-slate-50 hover:text-indigo-700">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg>
-      {count>0&&<span className="absolute -right-1.5 -top-1.5 min-w-5 rounded-full bg-indigo-600 px-1 text-center text-[10px] font-bold leading-5 text-white">{count>99?"99+":count}</span>}
+      {count>0&&<span className="absolute right-0 top-0 min-w-4 rounded-full bg-red-500 px-1 text-center text-[10px] font-bold leading-4 text-white">{count>99?"99+":count}</span>}
     </button>
-    {open&&<div className="absolute right-0 top-12 z-50 w-[min(380px,85vw)] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl">
+    {open&&<div className="fixed right-3 top-16 z-50 w-[min(380px,calc(100vw-2rem))] sm:absolute sm:-right-12 sm:top-12 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl">
       <div className="flex items-center justify-between border-b border-slate-100 px-4 py-4"><div><h2 className="font-semibold text-slate-950">Notifications</h2><p className="text-xs text-slate-500">{count} unread</p></div><button className="text-xs font-semibold text-indigo-700" onClick={()=>void markAll()}>Mark all as read</button></div>
       {error&&<p role="alert" className="px-4 py-2 text-sm text-rose-700">{error}</p>}
       <div className="max-h-96 space-y-1 overflow-y-auto p-2">{items.length?items.slice(0,8).map(n=><NotificationItem key={n.id} item={n} org={org} onOpen={openItem}/>):<p className="p-8 text-center text-sm text-slate-500">No notifications yet.</p>}</div>

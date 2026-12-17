@@ -1,8 +1,8 @@
 import { canOpen } from "../workspaceAccess.js";
 import FirmoraLogo from "../components/FirmoraLogo.jsx";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, Navigate, useOutletContext, Outlet, useLocation, useNavigate, useSearchParams } from "react-router-dom";
-import NotificationBell from "../components/NotificationBell.jsx";
+import WorkspaceHeader from "../components/WorkspaceHeader.jsx";
 import axiosInstance from "../api/axiosInstance.js";
 
 const Icon = ({ children }) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5" aria-hidden="true">{children}</svg>;
@@ -59,14 +59,20 @@ export default function WorkspaceLayout() {
     }
   }
 
-  if (!user) return <p className="p-8" role="status">{error || "Loading workspace…"}</p>;
   const organization = organizations.find(org => String(org.id) === params.get("organization")) || organizations[0];
   const organizationId = String(organization?.id || "");
+  const [unreadByWorkspace, setUnreadByWorkspace] = useState({});
+  const unreadCount = unreadByWorkspace[organizationId] ?? 0;
+  const setUnreadCount = useCallback(count => {
+    setUnreadByWorkspace(previous => previous[organizationId] === count ? previous : { ...previous, [organizationId]: count });
+  }, [organizationId]);
+
+  if (!user) return <p className="p-8" role="status">{error || "Loading workspace…"}</p>;
   const url = path => organizationId ? `${path}?organization=${organizationId}` : path;
   const dashboard = url("/organizations");
   const base = pathname.startsWith("/clients") ? "/clients" : "/cases";
   const workspaceUrl = (id, path = "") => `${base}${path}?organization=${encodeURIComponent(id)}`;
-  const context = { ...setup, user, organization, organizations, setOrganizations, organizationId, workspaceUrl };
+  const context = { ...setup, user, organization, organizations, setOrganizations, organizationId, workspaceUrl, unreadCount, setUnreadCount };
   const current = links.findLast(([, , path]) => pathname === path || pathname.startsWith(path + "/"));
   const member = organization?.role === "member";
   const linkStyle = "flex h-11 shrink-0 items-center justify-center gap-3 rounded-xl px-3 text-sm font-medium sm:justify-start";
@@ -79,9 +85,14 @@ export default function WorkspaceLayout() {
           if (!canOpen(organization, path)) return null;
           const selected = current?.[2] === path;
           const name = member && ["Clients", "Cases", "Hearings", "Tasks"].includes(label) ? "My " + label : label;
-          return <Link key={path} to={url(path)} title={name} aria-label={name} aria-current={selected ? "page" : undefined}
-            className={`${linkStyle} ${selected ? "bg-indigo-500 text-white" : "text-slate-300 hover:bg-white/10 hover:text-white"}`}>
+          const unread = path === "/notifications" && unreadCount > 0;
+          const accessibleName = unread ? `${name}, ${unreadCount} unread` : name;
+          return <Link key={path} to={url(path)} title={accessibleName} aria-label={accessibleName} aria-current={selected ? "page" : undefined}
+            className={`relative ${linkStyle} ${selected ? "bg-indigo-500 text-white" : "text-slate-300 hover:bg-white/10 hover:text-white"}`}>
             {icon}<span className="hidden sm:inline">{name}</span>
+            {unread && <span aria-hidden="true" className="absolute top-1 right-1 min-w-4 rounded-full bg-red-500 px-1 text-center text-[10px] leading-4 font-bold text-white sm:static sm:ml-auto sm:min-w-5 sm:px-1.5 sm:text-xs sm:leading-5">
+              {unreadCount > 99 ? "99+" : unreadCount}
+            </span>}
           </Link>;
         })}
       </nav>
@@ -90,25 +101,13 @@ export default function WorkspaceLayout() {
       </button>
     </aside>
     <main ref={main} className="min-w-0 flex-1 overflow-auto [scrollbar-gutter:stable]">
+      <WorkspaceHeader key={`header-${organizationId}`} organization={organization} organizations={organizations}
+        unreadCount={unreadCount} setUnreadCount={setUnreadCount}
+        invitations={setup.invitations} onJoined={setup.onJoined} user={user} logout={logout} />
       {error && <p role="alert" className="p-3 text-rose-700">{error}</p>}
-      {pathname === "/organizations" ? <Outlet context={context} /> :
+      {pathname === "/organizations" ? <Outlet key={organizationId} context={context} /> :
         !organization || !canOpen(organization, pathname) ? <Navigate to={dashboard} replace /> :
         <div key={organizationId}>
-          <header className="flex h-[76px] items-center justify-between gap-4 border-b border-indigo-100 bg-white px-4 sm:px-8">
-            <div className="min-w-0">
-              {organizations.length > 1 ? (
-                <select className="max-w-full truncate text-xs font-medium text-indigo-600"
-                  aria-label="Select workspace" value={organizationId}
-                  onChange={event => navigate(`/organizations?organization=${event.target.value}`)}>
-                  {organizations.map(org => <option key={org.id} value={org.id}>{org.name}</option>)}
-                </select>
-              ) : <Link className="block truncate text-xs font-medium text-indigo-600" to={dashboard}>{organization.name}</Link>}
-              <p className="mt-1 text-sm font-semibold">{current?.[0] || "Preferences"}</p>
-            </div>
-            <div className="flex items-center gap-4"><NotificationBell organizationId={organizationId} />
-              <span className="hidden text-sm font-semibold sm:block">{user.full_name || user.first_name}</span>
-            </div>
-          </header>
           <div className="mx-auto max-w-[1500px] px-4 py-6 sm:px-7 lg:px-10 lg:py-8"><Outlet context={context} /></div>
         </div>}
     </main>
