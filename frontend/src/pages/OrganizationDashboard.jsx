@@ -45,7 +45,7 @@ const StatusBadge = ({ status }) => (
   </span>
 );
 
-const OrganizationDashboard = ({ organization, organizations, onSelectOrganization, selectedTab, onSelectTab, search, onSearchChange, user }) => {
+const OrganizationDashboard = ({ organization, selectedTab, onSelectTab, search, onSearchChange, user }) => {
   const [editingAdmin, setEditingAdmin] = useState(null);
   const personal = Boolean(organization.is_personal);
   const [members, setMembers] = useState([]);
@@ -205,11 +205,7 @@ const OrganizationDashboard = ({ organization, organizations, onSelectOrganizati
           <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-indigo-600 text-lg font-bold text-white shadow-lg shadow-indigo-600/20">{orgInitials}</span>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              {organizations.length > 1 ? (
-                <select aria-label="Select workspace" value={organization.id} onChange={(event) => onSelectOrganization(event.target.value)} className="max-w-full rounded-lg border-0 bg-transparent p-0 pr-7 text-xl font-bold tracking-tight text-slate-950 focus:ring-2 focus:ring-indigo-500 sm:text-2xl">
-                  {organizations.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-                </select>
-              ) : <h1 className="truncate text-xl font-bold tracking-tight text-slate-950 sm:text-2xl">{organization.name}</h1>}
+              <h1 className="truncate text-xl font-bold tracking-tight text-slate-950 sm:text-2xl">{organization.name}</h1>
               {!personal && <RoleBadge role={organization.role} />}
             </div>
             <p className="mt-1 text-sm text-slate-500">{personal ? "Only you can access this workspace." : "Your firm workspace and team."}</p>
@@ -251,7 +247,7 @@ const OrganizationDashboard = ({ organization, organizations, onSelectOrganizati
               </div>
               {canInvite && <button type="button" onClick={() => { setError(""); setIsInviteOpen(true); }} className="inline-flex items-center justify-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700"><Icon className="h-4 w-4"><path d="M12 5v14M5 12h14" /></Icon>Invite member</button>}
             </div>
-            <label className="relative mt-5 block max-w-sm md:hidden">
+            <label className="relative mt-5 block max-w-sm">
               <span className="sr-only">Search members</span>
               <Icon className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 4 4" /></Icon>
               <input type="search" value={search} onChange={(event) => onSearchChange(event.target.value)} placeholder="Search members..." className="w-full rounded-lg border border-slate-200 bg-white py-2.5 pl-9 pr-3 text-sm outline-none transition placeholder:text-slate-400 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10" />

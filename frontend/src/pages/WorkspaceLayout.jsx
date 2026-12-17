@@ -2,7 +2,7 @@ import { canOpen } from "../workspaceAccess.js";
 import FirmoraLogo from "../components/FirmoraLogo.jsx";
 import { useEffect, useRef, useState } from "react";
 import { Link, Navigate, useOutletContext, Outlet, useLocation, useNavigate, useSearchParams } from "react-router-dom";
-import NotificationBell from "../components/NotificationBell.jsx";
+import WorkspaceHeader, { WorkspaceSwitcher } from "../components/WorkspaceHeader.jsx";
 import axiosInstance from "../api/axiosInstance.js";
 
 const Icon = ({ children }) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5" aria-hidden="true">{children}</svg>;
@@ -74,6 +74,8 @@ export default function WorkspaceLayout() {
   return <div className="flex h-dvh overflow-hidden bg-[#f5f6fb] text-slate-900">
     <aside className="flex w-[76px] shrink-0 flex-col bg-[#111936] px-2 py-4 text-white sm:w-60 sm:px-4 lg:w-64">
       <Link to={dashboard} aria-label="Firmora home" className="flex h-14 shrink-0 items-center justify-center sm:justify-start sm:px-3"><FirmoraLogo dark /></Link>
+      <WorkspaceSwitcher organization={organization} organizations={organizations}
+        invitations={setup.invitations} onJoined={setup.onJoined} />
       <nav aria-label="Main navigation" className="my-4 flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto overscroll-contain">
         {organization && links.map(([label, icon, path]) => {
           if (!canOpen(organization, path)) return null;
@@ -90,25 +92,11 @@ export default function WorkspaceLayout() {
       </button>
     </aside>
     <main ref={main} className="min-w-0 flex-1 overflow-auto [scrollbar-gutter:stable]">
+      <WorkspaceHeader key={`header-${organizationId}`} organization={organization} user={user} logout={logout} />
       {error && <p role="alert" className="p-3 text-rose-700">{error}</p>}
-      {pathname === "/organizations" ? <Outlet context={context} /> :
+      {pathname === "/organizations" ? <Outlet key={organizationId} context={context} /> :
         !organization || !canOpen(organization, pathname) ? <Navigate to={dashboard} replace /> :
         <div key={organizationId}>
-          <header className="flex h-[76px] items-center justify-between gap-4 border-b border-indigo-100 bg-white px-4 sm:px-8">
-            <div className="min-w-0">
-              {organizations.length > 1 ? (
-                <select className="max-w-full truncate text-xs font-medium text-indigo-600"
-                  aria-label="Select workspace" value={organizationId}
-                  onChange={event => navigate(`/organizations?organization=${event.target.value}`)}>
-                  {organizations.map(org => <option key={org.id} value={org.id}>{org.name}</option>)}
-                </select>
-              ) : <Link className="block truncate text-xs font-medium text-indigo-600" to={dashboard}>{organization.name}</Link>}
-              <p className="mt-1 text-sm font-semibold">{current?.[0] || "Preferences"}</p>
-            </div>
-            <div className="flex items-center gap-4"><NotificationBell organizationId={organizationId} />
-              <span className="hidden text-sm font-semibold sm:block">{user.full_name || user.first_name}</span>
-            </div>
-          </header>
           <div className="mx-auto max-w-[1500px] px-4 py-6 sm:px-7 lg:px-10 lg:py-8"><Outlet context={context} /></div>
         </div>}
     </main>
