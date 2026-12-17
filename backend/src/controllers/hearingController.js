@@ -184,7 +184,7 @@ export const listHearings = async (req, res) => {
     const [rows] = await pool.query(`${hearingSelect} WHERE ${conditions.join(" AND ")} ORDER BY h.hearing_datetime ASC LIMIT ?`, [...params, limit]);
     const [[summary]] = await pool.query(
       `SELECT
-        SUM(h.status = 'SCHEDULED' AND h.hearing_datetime >= ? AND h.hearing_datetime < DATE_ADD(?, INTERVAL 1 DAY)) AS today_count,
+        SUM(h.status = 'SCHEDULED' AND h.hearing_datetime >= ? AND h.hearing_datetime < ?) AS today_count,
         SUM(h.status = 'SCHEDULED' AND h.hearing_datetime >= UTC_TIMESTAMP() AND h.hearing_datetime < DATE_ADD(UTC_TIMESTAMP(), INTERVAL 7 DAY)) AS upcoming_count,
         SUM(h.status = 'COMPLETED') AS completed_count,
         SUM(h.status = 'SCHEDULED' AND h.hearing_datetime < UTC_TIMESTAMP()) AS overdue_count

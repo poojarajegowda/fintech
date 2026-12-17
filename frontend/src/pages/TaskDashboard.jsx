@@ -15,7 +15,8 @@ const displayName=(t)=>[t.assigned_first_name,t.assigned_last_name].filter(Boole
 export default function TaskDashboard({board=false,mine=false}){
  const {organization,organizationId}=useOutletContext(),location=useLocation(),navigate=useNavigate();
  const [tasks,setTasks]=useState([]),[summary,setSummary]=useState({}),[members,setMembers]=useState([]);
- const [search,setSearch]=useState(""),[status,setStatus]=useState("ALL"),[priority,setPriority]=useState("ALL"),[assigned,setAssigned]=useState(""),[quickView,setQuickView]=useState("");
+ const initialStatus = new URLSearchParams(location.search).get("status");
+ const [search,setSearch]=useState(""),[status,setStatus]=useState(statuses.includes(initialStatus) || initialStatus === "OVERDUE" ? initialStatus : "ALL"),[priority,setPriority]=useState("ALL"),[assigned,setAssigned]=useState(""),[quickView,setQuickView]=useState("");
  const [busy,setBusy]=useState(true),[error,setError]=useState(""),[dragged,setDragged]=useState(null);
  const config=useCallback((params={})=>({...caseRequestConfig(organizationId),params:{organization:String(organizationId),...params}}),[organizationId]);
  const refresh=useCallback(async()=>{setBusy(true);try{
