@@ -60,7 +60,7 @@ function Setup({ account, finish }) {
         return;
       }
       const { data } = await api.post("/organizations/onboarding", { mode, name: name.trim() });
-      finish(data.data.id, mode);
+      finish(data.data.id);
     } catch (err) {
       setError(err.response?.data?.message || "Could not continue. Please try again.");
     } finally {
@@ -79,9 +79,9 @@ function Setup({ account, finish }) {
         <p className="mt-3 break-words text-sm text-slate-500">Signed in as {account.email}</p>
         {step === "invited" ? (
           <>
-            <PendingInvitations invitations={account.invitations} onJoined={(id, inviteId) => finish(id, "joined", inviteId)} />
+            <PendingInvitations invitations={account.invitations} onJoined={finish} />
             <button className={secondary + " mt-6"} onClick={() => setStep("choose")}>Set up my own workspace instead</button>
-            <p className="mt-2 text-xs text-slate-500">You can accept these invitations later from Home.</p>
+            <p className="mt-2 text-xs text-slate-500">You can accept these invitations later from your dashboard.</p>
           </>
         ) : step === "choose" ? (
           <div className="mt-8 grid gap-4 text-left sm:grid-cols-2">
@@ -137,10 +137,10 @@ export default function WorkspaceSetup() {
 
   if (error) return <p role="alert" className="p-10 text-center">Could not load your workspace. <button className={secondary} onClick={() => window.location.reload()}>Retry</button></p>;
   if (!account) return <p role="status" className="p-10 text-center text-slate-500">Loading your workspace…</p>;
-  const finish = (id, mode, inviteId) => {
+  const finish = (id, inviteId) => {
     setAccount({ ...account, required: false, invitations: account.invitations.filter(i => i.id !== inviteId) });
-    navigate(mode === "personal" ? "/home" : `/organizations?organization=${id}`, { replace: true });
+    navigate(`/organizations?organization=${id}`, { replace: true });
   };
   if (account.required) return <Setup account={account} finish={finish} />;
-  return <Outlet context={{ invitations: account.invitations, onJoined: (id, inviteId) => finish(id, "joined", inviteId) }} />;
+  return <Outlet context={{ invitations: account.invitations, onJoined: finish }} />;
 }

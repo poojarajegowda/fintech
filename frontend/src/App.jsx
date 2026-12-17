@@ -1,6 +1,5 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import WorkspaceSetup from './pages/WorkspaceSetup'
-import Home from './pages/Home'
 import Login from './pages/Login'
 import Signup from './pages/Signup'
 import ForgotPassword from './pages/ForgotPassword'
@@ -37,7 +36,7 @@ function App() {
         <Route path="/login" element={<Login />} />
         <Route path="/forgot-password" element={<ForgotPassword />} />
         <Route element={<WorkspaceSetup />}>
-        <Route path="/home" element={<Home />} />
+        <Route path="/home" element={<Navigate to="/organizations" replace />} />
         <Route path="/organizations" element={<OrganizationManagement />} />
         <Route path="/clients" element={<ClientManagement />}>
           <Route index element={<ClientList />} />
