@@ -107,7 +107,7 @@ const OrganizationDashboard = ({ organization, selectedTab, onSelectTab, search,
         if (active) setIsLoading(false);
       });
     return () => { active = false; };
-  }, [organization.id, personal]);
+  }, [organization.id, personal, user.first_name, user.last_name]);
 
   useEffect(() => {
     if (!isInviteOpen) return undefined;

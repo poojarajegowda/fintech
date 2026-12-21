@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import EditProfile from "./EditProfile.jsx";
 import NotificationBell from "./NotificationBell.jsx";
 import { PendingInvitations } from "../pages/WorkspaceSetup.jsx";
 import { billing, can } from "../workspaceAccess.js";
@@ -184,9 +185,10 @@ function WorkspaceSearch({ organization }) {
   </div>;
 }
 
-export default function WorkspaceHeader({ organization, organizations, invitations, onJoined, user, logout, unreadCount, setUnreadCount }) {
+export default function WorkspaceHeader({ organization, organizations, invitations, onJoined, user, onProfileSaved, logout, unreadCount, setUnreadCount }) {
   const { open, setOpen, container } = useDropdown();
   const settings = useRef(null);
+  const profile = useRef(null);
   const showSettings = organization && !organization.is_personal && can(organization, "settings");
   const [help, setHelp] = useState(false);
   const name = user.full_name || user.first_name || user.email;
@@ -210,6 +212,10 @@ export default function WorkspaceHeader({ organization, organizations, invitatio
         {help ? <p className="p-1 leading-6">Switch workspaces to the left of search. Press ⌘ K or Ctrl K to search your current workspace.</p> : <>
           <p className="break-words px-3 pt-1 font-semibold">{name}</p>
           <p className="mb-2 break-all border-b border-slate-100 px-3 pb-3 text-xs text-slate-500">{user.email}</p>
+          <button className={action} aria-haspopup="dialog" onClick={() => {
+            setOpen(false);
+            profile.current.showModal();
+          }}>Edit profile</button>
           {showSettings && <button className={action} onClick={() => {
             setOpen(false);
             settings.current.showModal();
@@ -219,6 +225,7 @@ export default function WorkspaceHeader({ organization, organizations, invitatio
         </>}
       </div>}
     </div>
+    <EditProfile dialog={profile} user={user} onSaved={onProfileSaved} />
     {showSettings && <dialog key={organization.id} ref={settings} aria-labelledby="organization-settings-title"
       className="m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl bg-white p-6 text-slate-900 shadow-2xl backdrop:bg-slate-950/40">
       <form method="dialog">
