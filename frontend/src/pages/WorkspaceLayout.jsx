@@ -103,7 +103,7 @@ export default function WorkspaceLayout() {
     <main ref={main} className="min-w-0 flex-1 overflow-auto [scrollbar-gutter:stable]">
       <WorkspaceHeader key={`header-${organizationId}`} organization={organization} organizations={organizations}
         unreadCount={unreadCount} setUnreadCount={setUnreadCount}
-        invitations={setup.invitations} onJoined={setup.onJoined} user={user} logout={logout} />
+        invitations={setup.invitations} onJoined={setup.onJoined} user={user} onProfileSaved={setUser} logout={logout} />
       {error && <p role="alert" className="p-3 text-rose-700">{error}</p>}
       {pathname === "/organizations" ? <Outlet key={organizationId} context={context} /> :
         !organization || !canOpen(organization, pathname) ? <Navigate to={dashboard} replace /> :
